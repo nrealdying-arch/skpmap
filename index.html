@@ -430,7 +430,7 @@ window.MAP_DATA = {
       x: 74.2, z: 150.5, w: 21.6, d: 11.8, topY: 10.9, rot: 0, wall: "#cdb9ae", roof: "#55483f", photo: "photo/23.jpg", desc: "พระบรมราชานุสาวรีย์พระบาทสมเด็จพระจุลจอมเกล้าเจ้าอยู่หัว ที่ลานเสด็จพ่อ" },
 
     { no: 12, name: "ห้องสมุด / ส่วนต่อเติมทิศตะวันตก", type: "building", floors: 2,
-      x: -82.0, z: 20.0, w: 22, d: 96, topY: 9.2, rot: 0, wall: "#f6f3ee", roof: "#c97a63", roofStyle: "flat", photo: "photo/12.jpg", desc: "ส่วนต่อเติมด้านตะวันตกของอาคารเฉลิมพระเกียรติ" },
+      x: -82.0, z: -4.0, w: 22, d: 44, topY: 10.5, rot: 0, wall: "#f6f3ee", roof: "#c97a63", roofStyle: "flat", photo: "photo/12.jpg", desc: "ห้องสมุดและส่วนต่อเติมด้านตะวันตกของอาคารเฉลิมพระเกียรติ" },
 
     { no: 13, name: "อาคารอุตสาหกรรม / ห้องปฏิบัติการ", type: "building", floors: 1,
       x: -111.3, z: 125.3, w: 14, d: 36.4, topY: 11.9, rot: 0, wall: "#d5d8db", roof: "#8f969c", roofStyle: "gable", photo: "photo/13.jpg", desc: "อาคารปฏิบัติการคหกรรมและอุตสาหกรรม" },
@@ -622,7 +622,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const FLOOR_H = 4.6;
-const DRAFT_KEY = 'skp-3dmap-buildings-v4-roblox';
+const DRAFT_KEY = 'skp-3dmap-buildings-v5-roblox';
 const D = JSON.parse(JSON.stringify(window.MAP_DATA));
 let usingDraft = false;
 try {
@@ -632,7 +632,10 @@ try {
     const defaultByNo = new Map((window.MAP_DATA.buildings || []).map(b => [String(b.no), b]));
     for (const b of draftB) {
       const def = defaultByNo.get(String(b.no));
-      if (def && def.photo) b.photo = def.photo;
+      if (def) {
+        if (def.photo) b.photo = def.photo;
+        if (typeof def.topY === 'number' && typeof b.topY !== 'number') b.topY = def.topY;
+      }
     }
     D.buildings = draftB;
     usingDraft = true;
@@ -1846,6 +1849,8 @@ function buildBuddhaShrine() {
   // 9) ไฟส่องสว่างโทนทองอบอุ่นใต้ชายคาศาลา ส่ององค์พระและซุ้มเรือนแก้วให้งดงามทั้งกลางวันและกลางคืน
   const shrineLight = new THREE.PointLight(0xffd280, 2.4, 12, 1.4);
   shrineLight.position.set(0, 4.15, -0.95);
+  shrineLight.userData.dayIntensity = 2.4;
+  shrineLight.userData.nightIntensity = 4.5;
   shrine.add(shrineLight);
 
   // 10) พุ่มไม้ประดับสีเขียวเข้มขนาบมุมหน้าซ้าย-ขวาของศาลา (ไม่ขวางบันไดทางขึ้น)
@@ -2248,6 +2253,8 @@ function buildRamaVMonument() {
   // 8) ไฟส่องสว่างโทนอบอุ่นจากสปอตไลต์คู่หน้าสาดขึ้นสู่พระบรมรูป ร.5
   const kingLight = new THREE.PointLight(0xffe1b0, 2.8, 16, 1.3);
   kingLight.position.set(0, 5.6, 2.6);
+  kingLight.userData.dayIntensity = 2.8;
+  kingLight.userData.nightIntensity = 5.2;
   mon.add(kingLight);
 }
 loadRobloxModels();
@@ -2560,6 +2567,39 @@ const NAV = { nodes: [], edges: [] };
   e(b2[2].OM, b3[2].CN, 'bridge');
 })();
 
+// ตรวจ Line-of-Sight ในระดับเอว/อก เพื่อไม่ให้เส้นนำทางลากตัดทะลุกำแพง
+function hasLineOfSight(a, b) {
+  if (!obsBuilt) return true;
+  if (Math.abs(a.y - b.y) > 1.3) return true;
+  const dx = b.x - a.x, dz0 = b.z - a.z, len = Math.hypot(dx, dz0);
+  if (len < 0.25) return true;
+  const ux = dx / len, uz = dz0 / len;
+  const baseY = Math.min(a.y, b.y);
+  for (const hOff of [0.85, 1.45]) {
+    if (raycastObstacles(a.x, baseY + hOff, a.z, ux, uz, len - 0.15)) return false;
+  }
+  return true;
+}
+
+// ค้นหาจุดกึ่งกลางช่องประตูที่เปิดโล่งระหว่างโถงทางเดิน (corridorPt) กับภายในห้อง (roomPt)
+function findDoorwayPoint(corridorPt, roomPt) {
+  if (!obsBuilt) return { x: (corridorPt.x + roomPt.x) * 0.5, y: corridorPt.y, z: (corridorPt.z + roomPt.z) * 0.5 };
+  if (hasLineOfSight(corridorPt, roomPt)) return null;
+  const dx = roomPt.x - corridorPt.x, dz0 = roomPt.z - corridorPt.z, len = Math.hypot(dx, dz0);
+  if (len < 0.5) return null;
+  const px = -dz0 / len, pz = dx / len; // แนวขนานผนังหน้าห้อง
+  for (let off = 0; off <= 4.5; off += 0.5) {
+    for (const sg of (off === 0 ? [1] : [1, -1])) {
+      const c2 = { x: corridorPt.x + px * off * sg, y: corridorPt.y, z: corridorPt.z + pz * off * sg };
+      const mid = { x: (c2.x + roomPt.x) * 0.5, y: corridorPt.y, z: (c2.z + roomPt.z) * 0.5 };
+      if (hasLineOfSight(corridorPt, c2) && hasLineOfSight(c2, mid) && hasLineOfSight(mid, roomPt)) {
+        return { c2, mid };
+      }
+    }
+  }
+  return null;
+}
+
 function snapNav(p, tag, nodes, adj) {
   let best = null;
   for (const [a, b, kind] of NAV.edges) {
@@ -2569,7 +2609,8 @@ function snapNav(p, tag, nodes, adj) {
     const ab = new THREE.Vector3(B.x - A.x, B.y - A.y, B.z - A.z), ap0 = new THREE.Vector3(p.x - A.x, p.y - A.y, p.z - A.z);
     const t = Math.max(0, Math.min(1, ap0.dot(ab) / (ab.lengthSq() || 1)));
     const q = { x: A.x + ab.x * t, y: A.y + ab.y * t, z: A.z + ab.z * t };
-    const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 5;
+    const losPenalty = hasLineOfSight(p, q) ? 0 : 45;
+    const d = Math.hypot(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 5 + losPenalty;
     if (!best || d < best.d) best = { d, q, a, b, tag: A.tag };
   }
   if (!best) return null;
@@ -2589,14 +2630,35 @@ function computeRoute(dest) {
   }
   const sp = walking ? { x: camera.position.x, y: camera.position.y - (flyMode ? 2.4 : 1.6), z: camera.position.z } : { x: 96, y: 0.2, z: 86 };
   if (walking && flyMode && sp.y > 4) sp.y = 0.2;
-  const S = snapNav(sp, sp.y > 3.5 ? null : 'g', nodes, adj) || snapNav(sp, null, nodes, adj);
-  let T, doorPt = null, endPt, name;
+
+  // หากผู้ใช้อยู่ภายในห้องเรียนหรือภายในอาคาร ให้เดินออกหน้าประตูห้องเดิมสู่โถงทางเดินชั้นนั้นก่อน (ไม่ลากตัดทะลุกำแพง)
+  const startRoom = walking && !flyMode ? (currentWalkRoom || roomAt(sp.x, sp.y + 1, sp.z)) : null;
+  const startBld = walking && !flyMode ? detectBuildingFloor(sp.x, sp.y, sp.z) : null;
+  let startExitPts = [];
+  let snapStartPt = sp;
+  let startTag = startRoom ? `${startRoom.b}:${startRoom.f}` : (startBld ? `${startBld.bNo}:${startBld.floor}` : (sp.y > 3.5 ? null : 'g'));
+  if (startRoom && startRoom.cx !== undefined && startRoom.cz !== undefined) {
+    const sy = (D.floorY?.[startRoom.b]?.[startRoom.f]) ?? sp.y;
+    const sCorr = { x: startRoom.cx, y: sy, z: startRoom.cz };
+    const sDoor = findDoorwayPoint(sCorr, sp);
+    if (sDoor?.mid) startExitPts.push(sDoor.mid);
+    if (sDoor?.c2) startExitPts.push(sDoor.c2);
+    startExitPts.push(sCorr);
+    snapStartPt = sCorr;
+  }
+
+  const S = snapNav(snapStartPt, startTag, nodes, adj) || snapNav(snapStartPt, null, nodes, adj);
+  let T, doorPts = [], endPt, name;
   if (dest.room) {
     const r = dest.room, y = (D.floorY && D.floorY[r.b] && D.floorY[r.b][r.f]) ?? 1;
-    // เส้นทางเดินตามทางเดิน -> หน้าประตู (cx, cz) -> เข้าไปภายในห้องเรียน (r.x, r.z)
-    doorPt = { x: r.cx ?? r.x, y, z: r.cz ?? r.z };
+    // เส้นทางเดินตามทางเดิน -> หน้าประตู (cx, cz) -> กึ่งกลางช่องประตูที่เปิดโล่ง -> เข้าไปภายในห้องเรียน (r.x, r.z)
+    const corrPt = { x: r.cx ?? r.x, y, z: r.cz ?? r.z };
     endPt = { x: r.x, y, z: r.z };
-    T = snapNav(doorPt, r.b + ':' + r.f, nodes, adj) || snapNav(doorPt, null, nodes, adj);
+    const dWay = findDoorwayPoint(corrPt, endPt);
+    doorPts.push(corrPt);
+    if (dWay?.c2) doorPts.push(dWay.c2);
+    if (dWay?.mid) doorPts.push(dWay.mid);
+    T = snapNav(corrPt, r.b + ':' + r.f, nodes, adj) || snapNav(corrPt, null, nodes, adj);
     const b = D.buildings.find(x => x.no === r.b); name = `${r.n} (${b ? b.name + ' ' : ''}ชั้น ${r.f})`;
   } else {
     const b = dest.building, p = b.pin || [0, 0];
@@ -2612,9 +2674,7 @@ function computeRoute(dest) {
   }
   if (!isFinite(dist[T.i])) return null;
   const ids = []; for (let u = T.i; u >= 0; u = prev[u]) ids.unshift(u);
-  const rawPts = [sp, ...ids.map(i => nodes[i])];
-  if (doorPt) rawPts.push(doorPt);
-  rawPts.push(endPt);
+  const rawPts = [sp, ...startExitPts, ...ids.map(i => nodes[i]), ...doorPts, endPt];
   const pts = rawPts.map(o => new THREE.Vector3(o.x, o.y, o.z));
   const clean = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 0.35);
   const path = new THREE.CurvePath(); for (let i = 1; i < clean.length; i++) path.add(new THREE.LineCurve3(clean[i - 1], clean[i]));
@@ -2674,7 +2734,7 @@ function startAuto(isFly) {
   setWhere(isFly ? '✈️ กำลังบินไป ' + route.name : '🚶 กำลังเดินไป ' + route.name);
 }
 function updateAuto(dt) {
-  if (Math.abs(joy.x) + Math.abs(joy.y) > 0.35 || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown) { ap = null; collide = !flyMode; setWhere('หยุดนำทางอัตโนมัติ (ควบคุมเองแล้ว)'); return; }
+  if (Math.abs(joy.x) + Math.abs(joy.y) > 0.35 || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown) { ap = null; collide = !flyMode; setWhere('หยุดนำทางอัตโนมัติ (ควบคุมเองแล้ว)'); return; }
   const sp = speedOf(speedLevel[ap.isFly ? 'fly' : 'walk'], ap.isFly) * (ap.isFly ? 1 : 1.35);
   ap.s = Math.min(route.len, ap.s + sp * dt);
   const u = route.len > 0 ? ap.s / route.len : 1, p = route.path.getPointAt(u), tg = route.path.getTangentAt(u);
@@ -2712,7 +2772,7 @@ $('rJump').addEventListener('click', () => {
   const d = route && route.dest; clearRoute(); if (!d) return;
   if (d.room) return goToRoom(d.room);
   const b = d.building, p = b.pin || [0, 0];
-  startFP(); setFly(false); ap = null; collide = true;
+  startFP(); setFly(false); ap = null; collide = true; fallVel = 0; isGrounded = true; coyoteT = 0.12;
   const tx = b.x + p[0], tz = b.z + p[1] + Math.max(b.d || 12, 12) / 2 + 8;
   const gy = groundAt(tx, tz, 4);
   const safeP = findFreeSpawn(tx, tz, gy);
@@ -3144,13 +3204,16 @@ const nightLights = new THREE.Group(); nightLights.visible = false; scene.add(ni
 function setNight(on) {
   isNight = on; document.body.classList.toggle('night', on);
   scene.background.copy(on ? NIGHT_SKY : DAY_SKY); scene.fog.color.copy(scene.background);
-  hemi.intensity = on ? 0.55 : 1.35; hemi.color.set(on ? 0x9bb4e0 : 0xf0f7ff);
-  sun.intensity = on ? 0.45 : 2.0; sun.color.set(on ? 0xa9beff : 0xfffdf8);
-  fillLight.intensity = on ? 0.25 : 0.55;
-  indoorLight.intensity = on ? 4.5 : 1.4;
-  indoorLight.distance = on ? 36 : 28;
+  hemi.intensity = on ? 0.68 : 1.35; hemi.color.set(on ? 0xa3bce8 : 0xf0f7ff);
+  sun.intensity = on ? 0.48 : 2.0; sun.color.set(on ? 0xa9beff : 0xfffdf8);
+  fillLight.intensity = on ? 0.30 : 0.55;
+  indoorLight.intensity = on ? 4.2 : 1.6;
+  indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
+  for (const grp of [buddhaShrineGroup, ramaVGroup]) {
+    grp.traverse(o => { if (o.isPointLight && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
+  }
   for (const mesh of roofTextGroup.children) {
     if (mesh.material?.userData?.roofText) mesh.material.emissiveIntensity = on ? 0.55 : 0.12;
   }
@@ -3219,8 +3282,16 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const h = ray.intersectObject(model, true)[0];
+    const targets = [model, buddhaShrineGroup, ramaVGroup];
+    const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
+    // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10) หรือพระบรมรูป ร.5 (หมุด 23)
+    let p = h.object;
+    while (p) {
+      if (p === buddhaShrineGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 10) };
+      if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
+      p = p.parent;
+    }
     const room = roomAt(h.point.x, h.point.y, h.point.z);
     const b = room ? D.buildings.find(x => x.no === room.b) : buildingAt(h.point.x, h.point.z);
     return { point: h.point, room, building: b };
@@ -3229,9 +3300,13 @@ function pickHit(e) {
   return null;
 }
 
-let down = null, drag = null, look = null;
+let down = null, drag = null, look = null, wasPinch = false;
+const activePtrs = new Set();
 addEventListener('pointerdown', (e) => {
   if (e.target !== canvas) return;
+  activePtrs.add(e.pointerId);
+  if (activePtrs.size > 1) { wasPinch = true; down = null; return; }
+  wasPinch = false;
   down = { id: e.pointerId, x: e.clientX, y: e.clientY };
   if (walking) { if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
   if (editing && selected) {
@@ -3244,13 +3319,15 @@ addEventListener('pointermove', (e) => {
   if (drag) { setRay(e); if (ray.ray.intersectPlane(groundPlane, hitP)) { drag.b.x = Math.round((hitP.x + drag.ox) * 2) / 2; drag.b.z = Math.round((hitP.z + drag.oz) * 2) / 2; const r = RT.get(drag.b); r.group.position.set(drag.b.x, 0, drag.b.z); } }
 });
 addEventListener('pointercancel', (e) => {
+  activePtrs.delete(e.pointerId);
   if (look && e.pointerId === look.id) look = null;
   if (down && e.pointerId === down.id) down = null;
 });
 addEventListener('pointerup', (e) => {
+  activePtrs.delete(e.pointerId);
   if (look && e.pointerId === look.id) look = null;
   if (drag) { if (model) { delete drag.b.topY; RT.get(drag.b).top = modelTop(drag.b, true); } drag = null; controls.enabled = true; saveDraft(); renderEditor(); return; }
-  if (!down || e.pointerId !== down.id || e.target !== canvas) { if (down && e.pointerId === down.id) down = null; return; }
+  if (wasPinch || !down || e.pointerId !== down.id || e.target !== canvas) { if (down && e.pointerId === down.id) down = null; return; }
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
   if (moved > 8) return;
   const res = pickHit(e);
@@ -3319,6 +3396,7 @@ $('mWalk').addEventListener('click', () => {
   if (walking && flyMode) {
     ap = null;
     setFly(false);
+    fallVel = 0; isGrounded = true; coyoteT = 0.12;
     const gy = groundAt(camera.position.x, camera.position.z, camera.position.y);
     const safeP = findFreeSpawn(camera.position.x, camera.position.z, gy);
     camera.position.set(safeP.x, gy + 1.6, safeP.z);
@@ -3338,7 +3416,7 @@ function dropAt(px, py, isFly) {
   const lookVec = controls.target.clone().sub(camera.position);
   const from = camera.position.clone();
   ap = null;
-  startFP(); setFly(isFly); setAuto(0); collide = !isFly; setWhere('');
+  startFP(); setFly(isFly); setAuto(0); collide = !isFly; fallVel = 0; isGrounded = true; coyoteT = 0.12; setWhere('');
   yaw = Math.atan2(-lookVec.x, -lookVec.z); pitch = isFly ? -0.25 : 0;
   const gy = groundAt(p.x, p.z, p.y + 1.2);
   const safeP = isFly ? { x: p.x, z: p.z } : findFreeSpawn(p.x, p.z, gy);
