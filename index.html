@@ -306,8 +306,8 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=10",
-      "model/exterior.glb?v=8",
+      "model/structure.glb?v=11",
+      "model/exterior.glb?v=9",
       "model/interiors_b1.glb?v=9",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -414,7 +414,7 @@ window.MAP_DATA = {
     { no: 5, name: "สนามฟุตบอล", type: "marker", x: 36.2, z: -66.6, w: 96.9, d: 219.7, topY: 2.0, photo: "photo/5.jpg", desc: "สนามฟุตบอลหลักและลู่วิ่งกลางโรงเรียน" },
 
     { no: 6, name: "ประรำพิธี", type: "pavilion", floors: 1,
-      x: -23.4, z: -84.3, w: 17, d: 30.4, topY: 12.7, rot: 0, wall: "#ffffff", roof: "#9a3f27", photo: "photo/6.jpg", desc: "อยู่ข้างสนามฟุตบอลด้านทิศตะวันตก" },
+      x: -23.4, z: -84.3, w: 17, d: 30.4, topY: 12.7, rot: 0, wall: "#ffffff", roof: "#e37752", photo: "photo/6.jpg", desc: "ประรำพิธีโทนสีชมพู-ฟ้า พร้อมตราโรงเรียน อยู่ข้างสนามฟุตบอลด้านทิศตะวันตก" },
 
     { no: 7, name: "เสาธง", type: "flagpole", x: -17.0, z: 51.0, topY: 24.4, photo: "photo/7.jpg", desc: "ลานเสาธงหน้าอาคารเฉลิมพระเกียรติ" },
 
@@ -1377,6 +1377,92 @@ function buildCampusPolish() {
   stageLogoMesh.position.set(-11.82, 10.177, 140.857);
   stageLogoMesh.rotation.y = Math.PI / 2;
   campusPolishGroup.add(stageLogoMesh);
+
+  // 4) ปรับแต่งประรำพิธี (หมุด 6): ตราโรงเรียนบนหน้าจั่วหน้า-หลัง + ฐานเวทีทูโทนชมพู-ฟ้า + บันไดหน้า + เชิงชายสีขาว
+  const pav6Grp = new THREE.Group();
+  pav6Grp.name = 'Pavilion6_Polish';
+  const pavPinkMat  = new THREE.MeshStandardMaterial({ color: 0xf39bc2, roughness: 0.62, metalness: 0.02 });
+  const pavBlueMat  = new THREE.MeshStandardMaterial({ color: 0x6cc0e8, roughness: 0.62, metalness: 0.02 });
+  const pavWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f7f8, roughness: 0.52, metalness: 0.02 });
+  const pavChromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dee4, roughness: 0.25, metalness: 0.82 });
+  const pavLogoMat = new THREE.MeshStandardMaterial({
+    map: stageLogoTex,
+    transparent: true,
+    roughness: 0.38,
+    metalness: 0.04,
+    emissive: 0x1e1e1e,
+    emissiveMap: stageLogoTex,
+    emissiveIntensity: 0.20
+  });
+
+  // 4a) ตราโรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี บนแป้นกลมหน้าจั่วทั้งฝั่งตะวันออก (หน้าสนาม) และตะวันตก (หลังอาคาร)
+  //     พิกัดเดิมของแป้นวงกลม (248506 / 248507): Y=[8.97..10.76], Z=[-85.31..-83.52] -> ศูนย์กลาง (Y=9.865, Z=-84.415), รัศมี ~0.90 ม.
+  [
+    { x: -15.202, ry: Math.PI / 2,  name: 'Pavilion6_SchoolLogo_Front' },
+    { x: -31.358, ry: -Math.PI / 2, name: 'Pavilion6_SchoolLogo_Back' }
+  ].forEach(c => {
+    const backDisc = new THREE.Mesh(new THREE.CircleGeometry(0.94, 48), pavWhiteMat);
+    backDisc.position.set(c.x + (c.ry > 0 ? -0.008 : 0.008), 9.865, -84.415);
+    backDisc.rotation.y = c.ry;
+    pav6Grp.add(backDisc);
+
+    const logoDisc = new THREE.Mesh(new THREE.CircleGeometry(0.93, 48), pavLogoMat);
+    logoDisc.name = c.name;
+    logoDisc.position.set(c.x, 9.865, -84.415);
+    logoDisc.rotation.y = c.ry;
+    pav6Grp.add(logoDisc);
+  });
+
+  // 4b) แถบสีชมพู (ครึ่งบน Y=1.04..1.77) และสีฟ้า (ครึ่งล่าง Y=0.31..1.04) หุ้มรอบฐานเวทีประรำพิธี (248520: X[-30.65..-16.18], Z[-98.05..-70.47])
+  const addPavBand = (sx, sy, sz, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+    m.position.set(x, y, z);
+    m.receiveShadow = true;
+    pav6Grp.add(m);
+    return m;
+  };
+  const hTop = 0.72, yTop = 1.04 + hTop * 0.5;
+  const hBot = 0.73, yBot = 0.31 + hBot * 0.5;
+  // ด้านหน้า (ฝั่งตะวันออก หันออกสนามฟุตบอล X=-16.16)
+  addPavBand(0.05, hTop, 27.64, -16.16, yTop, -84.26, pavPinkMat);
+  addPavBand(0.05, hBot, 27.64, -16.16, yBot, -84.26, pavBlueMat);
+  // ด้านข้างเหนือ (Z=-98.07) และใต้ (Z=-70.45)
+  addPavBand(14.54, hTop, 0.05, -23.415, yTop, -98.07, pavPinkMat);
+  addPavBand(14.54, hBot, 0.05, -23.415, yBot, -98.07, pavBlueMat);
+  addPavBand(14.54, hTop, 0.05, -23.415, yTop, -70.45, pavPinkMat);
+  addPavBand(14.54, hBot, 0.05, -23.415, yBot, -70.45, pavBlueMat);
+  // ด้านหลัง (ฝั่งตะวันตก X=-30.67 เว้นช่องบันไดหลัง Z[-86.75..-81.78])
+  addPavBand(0.05, hTop, 11.32, -30.67, yTop, -92.41, pavPinkMat);
+  addPavBand(0.05, hBot, 11.32, -30.67, yBot, -92.41, pavBlueMat);
+  addPavBand(0.05, hTop, 11.35, -30.67, yTop, -76.12, pavPinkMat);
+  addPavBand(0.05, hBot, 11.35, -30.67, yBot, -76.12, pavBlueMat);
+
+  // 4c) บันไดทางขึ้นด้านหน้าตรงกลาง (ฝั่งสนามฟุตบอลระหว่างเสากลาง 2 ต้น Z=-86.30..-82.06) โทนชมพู-ฟ้า + ราวสแตนเลส
+  const s3 = addPavBand(0.54, 1.11, 4.24, -15.89, 0.31 + 0.555, -84.18, pavPinkMat);
+  const s2 = addPavBand(0.52, 0.73, 4.24, -15.38, 0.31 + 0.365, -84.18, pavPinkMat);
+  const s1 = addPavBand(0.52, 0.38, 4.24, -14.88, 0.31 + 0.190, -84.18, pavBlueMat);
+  // แถบฟ้าด้านล่างของขั้นบันไดหน้า
+  addPavBand(0.56, 0.38, 4.28, -15.89, 0.31 + 0.190, -84.18, pavBlueMat);
+  addPavBand(0.54, 0.38, 4.28, -15.38, 0.31 + 0.190, -84.18, pavBlueMat);
+  [s1, s2, s3].forEach(st => { st.name = 'WALK_FLOOR_Pavilion6_FrontStep'; walkableMeshes.push(st); });
+
+  // ราวบันไดสแตนเลสด้านหน้า 2 ข้าง
+  [-86.24, -82.12].forEach(rz => {
+    const pTop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.92, 8), pavChromeMat);
+    pTop.position.set(-16.12, 1.77 + 0.46, rz);
+    const pBot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.92, 8), pavChromeMat);
+    pBot.position.set(-14.70, 0.69 + 0.46, rz);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.82, 8), pavChromeMat);
+    rail.position.set(-15.41, 1.69, rz);
+    rail.rotation.z = Math.PI / 2 - Math.atan2(1.08, 1.42);
+    pav6Grp.add(pTop, pBot, rail);
+  });
+
+  // 4d) เชิงชายสีขาวสะอาดตลอดแนวชายคาหน้า-หลัง (ตัดกับหลังคาส้มอิฐตามภาพจริง)
+  addPavBand(0.14, 0.30, 30.52, -15.10, 7.90, -84.28, pavWhiteMat);
+  addPavBand(0.14, 0.30, 30.52, -31.60, 8.10, -84.28, pavWhiteMat);
+
+  campusPolishGroup.add(pav6Grp);
 }
 
 // ---------- ศาลาหลวงพ่อสวนกุหลาบ: หลังคาไม้สัก 2 ชั้น + เชิงชายไม้ฉลุ + องค์พระสีทอง + ซุ้มเรือนแก้ว ----------
