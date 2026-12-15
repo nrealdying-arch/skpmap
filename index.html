@@ -1492,6 +1492,70 @@ function buildCampusPolish() {
   sign1210Face.position.set(0, 0, 0.002);
   sign1210Grp.add(sign1210Back, sign1210Face);
   campusPolishGroup.add(sign1210Grp);
+
+  // 6) ชื่อโรงเรียนสีทองบนป้ายโรงเรียนหน้าประตูหลัก (node 271127 "ป้ายโรงเรียน": X=97.365, Y=1.56..4.88, Z=84.33..95.06)
+  //    พร้อมแผ่นหินดำปิดช่องว่างใต้โค้งกรอบสีเหลืองให้เต็มเนียนเหมือนป้ายจริง และไฟส่องป้ายกลางคืน
+  const frontSignGrp = new THREE.Group();
+  frontSignGrp.name = 'FrontSchoolSign_GoldText';
+
+  // 6a) แผ่นพื้นหลังสีดำโค้งเติมช่องว่างใต้ขอบสีเหลืองด้านบน (ตามแนวพิกัดจริงของกรอบ 271138..271151)
+  const archShape = new THREE.Shape();
+  // ในระบบหมุน rotY = +PI/2: local +x = -Z (เหนือ/ขวาเมื่อมองจากถนน), local -x = +Z (ใต้/ซ้าย)
+  // ศูนย์กลางป้ายอยู่ที่ Z = 89.698 -> local x = 89.698 - worldZ
+  archShape.moveTo(-4.68, 3.70);
+  archShape.lineTo(-4.68, 4.00);
+  archShape.lineTo(-3.92, 4.00);
+  archShape.lineTo(-3.65, 4.18);
+  archShape.lineTo(-3.28, 4.34);
+  archShape.lineTo(-2.45, 4.46);
+  archShape.lineTo(-0.32, 4.49);
+  archShape.lineTo(0.00, 4.82);
+  archShape.lineTo(0.32, 4.49);
+  archShape.lineTo(2.45, 4.46);
+  archShape.lineTo(3.28, 4.34);
+  archShape.lineTo(3.65, 4.18);
+  archShape.lineTo(3.92, 4.00);
+  archShape.lineTo(4.68, 4.00);
+  archShape.lineTo(4.68, 3.70);
+  archShape.closePath();
+  const archFill = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(archShape, { depth: 0.54, bevelEnabled: false }),
+    new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55, metalness: 0.08 })
+  );
+  archFill.position.set(96.82, 0, 89.698);
+  archFill.rotation.y = Math.PI / 2;
+  frontSignGrp.add(archFill);
+
+  // 6b) ตัวอักษรสีทอง 3 บรรทัด "โรงเรียนนวมินทราชินูทิศ / สวนกุหลาบวิทยาลัย ปทุมธานี / กระทรวงศึกษาธิการ"
+  const frontSignTex = new THREE.TextureLoader().load('photo/school_sign_front.png?v=1');
+  frontSignTex.colorSpace = THREE.SRGBColorSpace;
+  if (!IS_MOBILE) frontSignTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const frontSignMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.80, 2.48),
+    new THREE.MeshStandardMaterial({
+      map: frontSignTex,
+      transparent: true,
+      alphaTest: 0.04,
+      roughness: 0.28,
+      metalness: 0.45,
+      emissive: 0xd9b348,
+      emissiveMap: frontSignTex,
+      emissiveIntensity: 0.52
+    })
+  );
+  frontSignMesh.name = 'FrontSchoolSign_TextPlane';
+  frontSignMesh.position.set(97.388, 2.86, 89.698);
+  frontSignMesh.rotation.y = Math.PI / 2;
+  frontSignGrp.add(frontSignMesh);
+
+  // 6c) ไฟส่องป้ายโรงเรียนโทนอุ่นเพื่อให้เห็นชื่อโรงเรียนสีทองชัดเจนทั้งกลางวันและกลางคืน
+  const frontSignLight = new THREE.PointLight(0xffe0a0, 3.2, 14, 1.4);
+  frontSignLight.position.set(98.6, 2.5, 89.7);
+  frontSignLight.userData.dayIntensity = 3.2;
+  frontSignLight.userData.nightIntensity = 9.5;
+  frontSignGrp.add(frontSignLight);
+
+  campusPolishGroup.add(frontSignGrp);
 }
 
 // ---------- ศาลาหลวงพ่อสวนกุหลาบ: หลังคาไม้สัก 2 ชั้น + เชิงชายไม้ฉลุ + องค์พระสีทอง + ซุ้มเรือนแก้ว ----------
@@ -3444,7 +3508,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
