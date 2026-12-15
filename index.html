@@ -1903,222 +1903,30 @@ function buildRamaVMonument() {
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xcfd5dc, metalness: 0.78, roughness: 0.26 });
   const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd9a73a, metalness: 0.72, roughness: 0.28, emissive: 0x332000, emissiveIntensity: 0.15 });
 
-  // 1) พระเก้าอี้ประทับสำริดคลุมบนแท่น y=4.73 (เชื่อมพระบรมรูปเข้ากับฐานหินเดิมอย่างแนบสนิท)
-  const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.16, 0.96), bronzeDarkMat);
-  chairSeat.position.set(0, 4.76, -0.02);
-  chairSeat.castShadow = true; chairSeat.receiveShadow = true;
-  mon.add(chairSeat);
-  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.05, 0.14), bronzeDarkMat);
-  chairBack.position.set(0, 5.34, -0.44);
-  chairBack.castShadow = true;
-  mon.add(chairBack);
-  for (const sx of [-0.64, 0.64]) {
-    const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.86), bronzeDarkMat);
-    armRest.position.set(sx, 5.42, -0.04);
-    const armPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.62, 10), bronzeDarkMat);
-    armPost.position.set(sx, 5.10, 0.30);
-    mon.add(armRest, armPost);
-  }
-
-  // 2) พระบรมรูปรัชกาลที่ 5 ประทับนั่งไขว่ห้างในฉลองพระองค์สูทสากล ถือพระมาลาและพระธารพระกร
-  const king = new THREE.Group();
-  mon.add(king);
-  {
-    // 2.1 พระเพลาและฉลองพระองค์ส่วนล่าง (ท่านั่งไขว่ห้าง: พระชงฆ์ซ้าย [+X] พาดไขว้ทับเหนือพระชานุขวา [-X] เฉียงลงทางซ้ายของผู้มอง)
-    const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), bronzeMat);
-    pelvis.scale.set(1.18, 0.72, 0.95);
-    pelvis.position.set(0, 4.98, 0.04);
-    pelvis.castShadow = true;
-    king.add(pelvis);
-
-    // ขาขวา (ขาหลักที่ตั้งตรงลงไปวางพระบาทบนชั้นแท่น y=3.48)
-    const rThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.56, 10, 14), bronzeMat);
-    rThigh.rotation.x = Math.PI * 0.48;
-    rThigh.rotation.z = -0.10;
-    rThigh.position.set(-0.20, 4.92, 0.34);
-    rThigh.castShadow = true;
-    king.add(rThigh);
-
-    const rShinCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.15, 4.86, 0.62),
-      new THREE.Vector3(-0.12, 4.30, 0.60),
-      new THREE.Vector3(-0.08, 3.64, 0.58)
-    ]);
-    const rShin = new THREE.Mesh(new THREE.TubeGeometry(rShinCurve, 14, 0.135, 12, false), bronzeMat);
-    rShin.castShadow = true;
-    king.add(rShin);
-
-    const rShoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.24, 8, 12), bronzeDarkMat);
-    rShoe.rotation.x = Math.PI / 2;
-    rShoe.scale.set(1.0, 1.0, 0.72);
-    rShoe.position.set(-0.08, 3.55, 0.70);
-    king.add(rShoe);
-
-    // ขาซ้าย (พาดไขว่ห้างข้ามเหนือเข่าขวา ทอดเฉียงลงไปทางฝั่งซ้ายของผู้มอง [-X] ตามภาพถ่ายจริง)
-    const lThighCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.24, 4.98, 0.10),
-      new THREE.Vector3(0.16, 5.14, 0.44),
-      new THREE.Vector3(0.02, 5.16, 0.72)
-    ]);
-    const lThigh = new THREE.Mesh(new THREE.TubeGeometry(lThighCurve, 14, 0.162, 12, false), bronzeHighlightMat);
-    lThigh.castShadow = true;
-    king.add(lThigh);
-
-    const lShinCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.02, 5.15, 0.73),
-      new THREE.Vector3(-0.24, 4.72, 0.79),
-      new THREE.Vector3(-0.46, 4.24, 0.84)
-    ]);
-    const lShin = new THREE.Mesh(new THREE.TubeGeometry(lShinCurve, 16, 0.132, 12, false), bronzeHighlightMat);
-    lShin.castShadow = true;
-    king.add(lShin);
-
-    const lShoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.24, 8, 12), bronzeDarkMat);
-    lShoe.rotation.set(Math.PI * 0.42, 0.45, 0.35);
-    lShoe.scale.set(1.0, 1.0, 0.70);
-    lShoe.position.set(-0.56, 4.14, 0.92);
-    king.add(lShoe);
-
-    // 2.2 ฉลองพระองค์สูทสากล (เสื้อสูท + เสื้อกั๊ก + ปกสูท + เนกไท)
-    const coatProfile = [
-      [0.44, 4.90], [0.40, 5.18], [0.39, 5.48], [0.45, 5.82],
-      [0.50, 6.08], [0.44, 6.24], [0.24, 6.32], [0.14, 6.36]
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const coat = new THREE.Mesh(new THREE.LatheGeometry(coatProfile, 24), bronzeMat);
-    coat.scale.set(1.12, 1.0, 0.68);
-    coat.castShadow = true; coat.receiveShadow = true;
-    king.add(coat);
-
-    // เสื้อกั๊กด้านใน + คอเสื้อตั้ง + ผ้าผูกคอ
-    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.74, 0.12), bronzeDarkMat);
-    vest.position.set(0, 5.86, 0.27);
-    king.add(vest);
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 0.16, 16), bronzeHighlightMat);
-    collar.position.set(0, 6.38, 0.02);
-    king.add(collar);
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.32, 0.04), bronzeHighlightMat);
-    tie.position.set(0, 6.14, 0.33);
-    king.add(tie);
-
-    // ปกเสื้อสูท (Lapels) ทั้งสองข้าง
-    for (const side of [-1, 1]) {
-      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.06), bronzeHighlightMat);
-      lapel.position.set(side * 0.18, 5.96, 0.31);
-      lapel.rotation.z = side * -0.24;
-      lapel.rotation.y = side * -0.18;
-      king.add(lapel);
-
-      const shld = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 12), bronzeMat);
-      shld.scale.set(1.15, 0.90, 0.92);
-      shld.position.set(side * 0.49, 6.12, 0.0);
-      king.add(shld);
-    }
-
-    // ชายเสื้อสูทด้านข้างคลุมลงด้านข้างเก้าอี้
-    for (const side of [-1, 1]) {
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.54), bronzeMat);
-      skirt.position.set(side * 0.42, 4.98, -0.02);
-      skirt.rotation.z = side * 0.12;
-      king.add(skirt);
-    }
-
-    // 2.3 พระกรทั้งสองข้างวางพักอย่างสง่างามบนพระเพลา
-    // แขนขวา (-X ฝั่งซ้ายผู้มอง) โค้งพักบนที่วางแขนและจับขอบพระมาลาบนตัก
-    const rArmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.52, 6.10, 0.0),
-      new THREE.Vector3(-0.62, 5.66, 0.08),
-      new THREE.Vector3(-0.54, 5.38, 0.34),
-      new THREE.Vector3(-0.20, 5.32, 0.56)
-    ]);
-    const rArm = new THREE.Mesh(new THREE.TubeGeometry(rArmCurve, 18, 0.118, 12, false), bronzeMat);
-    rArm.castShadow = true;
-    king.add(rArm);
-    const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bronzeHighlightMat);
-    rHand.scale.set(1.1, 0.72, 1.15);
-    rHand.position.set(-0.14, 5.32, 0.60);
-    king.add(rHand);
-
-    // แขนซ้าย (+X ฝั่งขวาผู้มอง) พักข้ามมาจับหัวพระธารพระกรบนเข่าซ้ายที่ไขว่ห้าง
-    const lArmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.52, 6.10, 0.0),
-      new THREE.Vector3(0.62, 5.64, 0.10),
-      new THREE.Vector3(0.50, 5.36, 0.42),
-      new THREE.Vector3(0.18, 5.32, 0.64)
-    ]);
-    const lArm = new THREE.Mesh(new THREE.TubeGeometry(lArmCurve, 18, 0.118, 12, false), bronzeMat);
-    lArm.castShadow = true;
-    king.add(lArm);
-    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bronzeHighlightMat);
-    lHand.scale.set(1.1, 0.72, 1.15);
-    lHand.position.set(0.14, 5.32, 0.68);
-    king.add(lHand);
-
-    // 2.4 พระมาลา (หมวกปีกกว้างยุโรปวางพาดบนพระเพลาฝั่งซ้ายของผู้มอง) และพระธารพระกร (ไม้เท้าเฉียงลงทางซ้าย)
-    const hatGroup = new THREE.Group();
-    hatGroup.position.set(-0.26, 5.18, 0.76);
-    hatGroup.rotation.set(0.48, 0.22, 0.36);
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.032, 20), bronzeHighlightMat);
-    hatBrim.scale.set(1.12, 1.0, 0.92);
-    const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.20, 18), bronzeMat);
-    hatCrown.position.y = 0.10;
-    const hatTop = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), bronzeMat);
-    hatTop.scale.set(1.0, 0.42, 1.0);
-    hatTop.position.y = 0.19;
-    hatGroup.add(hatBrim, hatCrown, hatTop);
-    hatGroup.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    king.add(hatGroup);
-
-    // พระธารพระกร (ไม้เท้าพาดเฉียงจากพระหัตถ์ซ้ายลงไปด้านซ้ายล่างตามภาพถ่ายจริง)
-    const caneCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.30, 5.44, 0.68),
-      new THREE.Vector3(-0.34, 4.98, 0.84),
-      new THREE.Vector3(-1.12, 4.46, 0.92)
-    ]);
-    const cane = new THREE.Mesh(new THREE.TubeGeometry(caneCurve, 12, 0.024, 8, false), bronzeHighlightMat);
-    cane.castShadow = true;
-    king.add(cane);
-
-    // 2.5 พระศอและพระเศียร รัชกาลที่ 5 (ทรงพระมัสสุอันสง่างามและพระเกศาหวีเรียบ)
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.145, 0.20, 16), bronzeMat);
-    neck.position.set(0, 6.46, 0.03);
-    king.add(neck);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.225, 22, 18), bronzeHighlightMat);
-    head.scale.set(0.88, 1.16, 0.96);
-    head.position.set(0, 6.76, 0.05);
-    head.castShadow = true;
-    king.add(head);
-
-    // พระเกศาหวีเสยเรียบ
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.232, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), bronzeDarkMat);
-    hair.scale.set(0.90, 1.05, 0.98);
-    hair.position.set(0, 6.80, 0.02);
-    hair.rotation.x = -0.18;
-    king.add(hair);
-
-    // พระกรรณทั้งสองข้าง, สันพระนาสิก, พระขนง และพระมัสสุ (หนวดอันเป็นเอกลักษณ์ของ ร.5)
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), bronzeMat);
-      ear.scale.set(0.45, 1.25, 0.85);
-      ear.position.set(side * 0.195, 6.75, 0.04);
-      king.add(ear);
-
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.018, 0.024), bronzeDarkMat);
-      brow.position.set(side * 0.068, 6.82, 0.24);
-      brow.rotation.z = side * -0.08;
-      king.add(brow);
-    }
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.10, 6), bronzeHighlightMat);
-    nose.position.set(0, 6.75, 0.265);
-    nose.rotation.x = 0.28;
-    king.add(nose);
-
-    // พระมัสสุ (หนวดงามเหนือริมฝีปาก)
-    const mustache = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.11, 6, 10), bronzeDarkMat);
-    mustache.rotation.z = Math.PI / 2;
-    mustache.position.set(0, 6.665, 0.255);
-    king.add(mustache);
-  }
+  // 1) โหลดโมเดล 3 มิติพระบรมรูปรัชกาลที่ 5 องค์ใหม่ (ปั้นละเอียด 35,066 tris จากวิดีโอรอบด้าน 360° ด้วย Blender 5.3)
+  //    จุดหมุน Pivot อยู่ที่กึ่งกลางฐานล่างสุดของแผ่นฐานสำริด วางแนบสนิทบนแท่นฐาน Statue base (y = 3.48 ม.) พอดี
+  const statueLoader = new GLTFLoader();
+  statueLoader.load('model/rama5.glb?v=1', (gltf) => {
+    const statue = gltf.scene;
+    statue.name = 'KingRamaV_SculptedGLB';
+    statue.position.set(0, 3.48, 0);
+    statue.scale.set(1, 1, 1);
+    statue.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = !IS_MOBILE;
+      o.receiveShadow = true;
+      for (const m of [].concat(o.material)) {
+        if ('emissive' in m) {
+          m.emissive = new THREE.Color(0x1b1511);
+          m.emissiveIntensity = 0.24;
+        }
+        m.needsUpdate = true;
+      }
+    });
+    mon.add(statue);
+  }, undefined, (err) => {
+    console.error('โหลด model/rama5.glb ไม่สำเร็จ:', err);
+  });
 
   // 3) พุ่มข้าวบิณฑ์สำริดคู่ซ้าย-ขวา ตั้งบนแท่น y=2.10 ขนาบฐานพระบรมรูป (ตามภาพถ่ายจริง)
   const phumProfile = [
@@ -2250,11 +2058,22 @@ function buildRamaVMonument() {
     mon.add(hedge);
   }
 
-  // 8) ไฟส่องสว่างโทนอบอุ่นจากสปอตไลต์คู่หน้าสาดขึ้นสู่พระบรมรูป ร.5
-  const kingLight = new THREE.PointLight(0xffe1b0, 2.8, 16, 1.3);
-  kingLight.position.set(0, 5.6, 2.6);
-  kingLight.userData.dayIntensity = 2.8;
-  kingLight.userData.nightIntensity = 5.2;
+  // 8) ไฟ Spotlight คู่หน้าจากโคมไฟจริงที่ฐานบันได + แสงฟิลล์โทนทองอบอุ่น ส่องรายละเอียดเนื้อสำริดชัดเจนทั้งกลางวันและกลางคืน
+  const kingTarget = new THREE.Object3D();
+  kingTarget.position.set(0, 5.45, 0.2);
+  mon.add(kingTarget);
+  for (const sx of [-6.8, 6.8]) {
+    const spot = new THREE.SpotLight(0xffe4b8, 12.0, 22, Math.PI * 0.22, 0.55, 1.2);
+    spot.position.set(sx, 2.05, 3.65);
+    spot.target = kingTarget;
+    spot.userData.dayIntensity = 12.0;
+    spot.userData.nightIntensity = 36.0;
+    mon.add(spot);
+  }
+  const kingLight = new THREE.PointLight(0xffe6be, 3.6, 16, 1.3);
+  kingLight.position.set(0, 6.1, 3.0);
+  kingLight.userData.dayIntensity = 3.6;
+  kingLight.userData.nightIntensity = 7.5;
   mon.add(kingLight);
 }
 loadRobloxModels();
@@ -3212,7 +3031,7 @@ function setNight(on) {
   stars.visible = on;
   nightLights.visible = on;
   for (const grp of [buddhaShrineGroup, ramaVGroup]) {
-    grp.traverse(o => { if (o.isPointLight && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
+    grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
     if (mesh.material?.userData?.roofText) mesh.material.emissiveIntensity = on ? 0.55 : 0.12;
