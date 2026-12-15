@@ -424,7 +424,7 @@ window.MAP_DATA = {
     { no: 9, name: "ลานเสด็จพ่อ", type: "marker", x: 74.2, z: 135.0, topY: 1.5, photo: "photo/9.jpg", desc: "ลานกิจกรรมและลานเคารพพระบรมรูป ร.5" },
 
     { no: 10, name: "ศาลาหลวงพ่อสวนกุหลาบ", type: "sala", floors: 1,
-      x: 90.4, z: 91.4, w: 8.5, d: 8.5, topY: 8.8, rot: 0, wall: "#ffffff", roof: "#7a2c14", photo: "photo/10.JPG", desc: "ศาลาทรงไทยหลังคา 2 ชั้น ประดิษฐานองค์หลวงพ่อสวนกุหลาบพร้อมซุ้มเรือนแก้วสีทอง บริเวณด้านหน้าโรงเรียน" },
+      x: 90.4, z: 91.4, w: 8.5, d: 8.5, topY: 7.3, rot: 0, wall: "#ffffff", roof: "#7a2c14", photo: "photo/10.JPG", desc: "ศาลาทรงไทยหลังคา 2 ชั้น ประดิษฐานองค์หลวงพ่อสวนกุหลาบ (พระพุทธรูปปางมารวิชัยเนื้อสำริดรมดำห่มผ้าสไบสีเหลืองทอง) พร้อมซุ้มเรือนแก้วและจิตรกรรมต้นโพธิ์ บริเวณด้านหน้าโรงเรียน" },
 
     { no: 23, name: "พระบรมรูปรัชกาลที่ 5", type: "monument", floors: 1,
       x: 74.2, z: 150.5, w: 21.6, d: 11.8, topY: 10.9, rot: 0, wall: "#cdb9ae", roof: "#55483f", photo: "photo/23.jpg", desc: "พระบรมราชานุสาวรีย์พระบาทสมเด็จพระจุลจอมเกล้าเจ้าอยู่หัว ที่ลานเสด็จพ่อ" },
@@ -634,7 +634,7 @@ try {
       const def = defaultByNo.get(String(b.no));
       if (def) {
         if (def.photo) b.photo = def.photo;
-        if (typeof def.topY === 'number' && typeof b.topY !== 'number') b.topY = def.topY;
+        if (typeof def.topY === 'number') b.topY = def.topY;
       }
     }
     D.buildings = draftB;
@@ -1399,26 +1399,130 @@ function buildBuddhaShrine() {
   });
   teakWoodTex.wrapS = teakWoodTex.wrapT = THREE.RepeatWrapping;
 
-  const marbleTex = canvasTex(512, 384, (g, w, h) => {
-    g.fillStyle = '#a4a7aa';
+  // จิตรกรรมฝาผนังต้นโพธิ์สีเขียวอมฟ้า-ทอง ดอกกุหลาบชมพู-ขาว และสระบัว (ตรงตามภาพถ่ายจริงของศาลาหลวงพ่อสวนกุหลาบ!)
+  const bodhiMuralTex = canvasTex(1024, 768, (g, w, h) => {
+    // 1) พื้นหลังโทนเขียวมิ้นท์-ฟ้าอมเขียวอ่อนลงไปหาสระบัวสีเทอร์ควอยซ์ด้านล่าง
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0.00, '#5aa79a');
+    bg.addColorStop(0.42, '#9ad7cb');
+    bg.addColorStop(0.72, '#ccebe3');
+    bg.addColorStop(0.84, '#6ec5b5');
+    bg.addColorStop(1.00, '#469c8e');
+    g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 240; i++) {
-      const x = ((i * 97) % w), y = ((i * 61) % h), r = 18 + (i % 46);
-      const gr = g.createRadialGradient(x, y, 2, x, y, r);
-      gr.addColorStop(0, i % 2 ? 'rgba(225,228,230,0.16)' : 'rgba(92,96,100,0.14)');
-      gr.addColorStop(1, 'rgba(160,164,168,0)');
-      g.fillStyle = gr;
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = 'rgba(235,238,240,0.22)'; g.lineWidth = 2;
-    for (let v = 0; v < 14; v++) {
+
+    // จุดกึ่งกลางองค์พระบนผนัง (marbleWall อยู่ lx=-0.57 กว้าง 5.26 -> x=0 ตรงกับ u=0.608)
+    const cx = w * 0.608;
+
+    // 2) ลำต้นและกิ่งก้านต้นโพธิ์แผ่ขยายสองข้างหลังองค์พระ (สไตล์จิตรกรรมไทยร่วมสมัยตามภาพจริง)
+    g.save();
+    g.strokeStyle = '#334d4a';
+    g.fillStyle = '#5c7c77';
+    g.lineWidth = 4;
+    const drawBranch = (pts, widths) => {
       g.beginPath();
-      let px = (v * 43) % w, py = 0;
-      g.moveTo(px, py);
-      for (let s = 1; s <= 8; s++) { px += Math.sin(v * 2.1 + s) * 28; py = s * (h / 8); g.lineTo(px, py); }
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.lineWidth = widths;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.strokeStyle = '#4e6c67';
       g.stroke();
+      g.lineWidth = Math.max(2, widths - 6);
+      g.strokeStyle = '#8db1aa';
+      g.stroke();
+    };
+    drawBranch([[cx - 24, h * 0.78], [cx - 48, h * 0.44], [cx - 190, h * 0.35], [cx - 335, h * 0.28], [cx - 445, h * 0.21]], 28);
+    drawBranch([[cx + 24, h * 0.78], [cx + 52, h * 0.44], [cx + 185, h * 0.34], [cx + 310, h * 0.25], [cx + 380, h * 0.19]], 28);
+    drawBranch([[cx - 140, h * 0.37], [cx - 245, h * 0.24], [cx - 300, h * 0.14]], 18);
+    drawBranch([[cx + 135, h * 0.36], [cx + 235, h * 0.22], [cx + 295, h * 0.12]], 18);
+    drawBranch([[cx - 255, h * 0.32], [cx - 385, h * 0.31]], 14);
+    drawBranch([[cx + 225, h * 0.30], [cx + 345, h * 0.30]], 14);
+    g.restore();
+
+    // 3) พุ่มใบโพธิ์รูปหัวใจปลายแหลมสีเขียวมรกต-เขียวมิ้นท์-ใบโพธิ์ทองแทรกทั่วด้านบน
+    const leafColors = ['#2d8c7a', '#3fa38f', '#57b8a3', '#78ccb9', '#9be0cf', '#257365', '#e4c878', '#f2de9b'];
+    const drawBodhiLeaf = (lx, ly, sz, rot, col) => {
+      g.save();
+      g.translate(lx, ly);
+      g.rotate(rot);
+      g.fillStyle = col;
+      g.strokeStyle = '#1f5349';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(0, -sz);
+      g.bezierCurveTo(sz * 0.85, -sz * 0.65, sz * 0.80, sz * 0.35, 0, sz * 1.15);
+      g.bezierCurveTo(-sz * 0.80, sz * 0.35, -sz * 0.85, -sz * 0.65, 0, -sz);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      // เส้นกลางใบโพธิ์
+      g.beginPath();
+      g.moveTo(0, -sz * 0.78);
+      g.lineTo(0, sz * 0.95);
+      g.strokeStyle = 'rgba(20,58,50,0.45)';
+      g.lineWidth = 1.1;
+      g.stroke();
+      g.restore();
+    };
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 340; i++) {
+      const lx = rnd() * w;
+      const ly = rnd() * (h * 0.56);
+      const sz = 16 + rnd() * 20;
+      const rot = (rnd() - 0.5) * 1.3;
+      const col = rnd() < 0.14 ? leafColors[6 + (i % 2)] : leafColors[i % 6];
+      drawBodhiLeaf(lx, ly, sz, rot, col);
     }
+
+    // 4) สวนดอกกุหลาบชมพู-ขาว สัญลักษณ์สวนกุหลาบฯ เรียงแนวกึ่งกลางผนัง
+    for (let i = 0; i < 95; i++) {
+      const rx = rnd() * w;
+      const ry = h * (0.48 + rnd() * 0.25);
+      const rr = 10 + rnd() * 11;
+      g.save();
+      g.translate(rx, ry);
+      g.fillStyle = rnd() < 0.55 ? '#f5d2dc' : '#f8ecee';
+      g.strokeStyle = '#735a63';
+      g.lineWidth = 1.3;
+      g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.fill(); g.stroke();
+      // วงกลีบกุหลาบซ้อนด้านใน
+      g.fillStyle = rnd() < 0.5 ? '#e59fb3' : '#efd2da';
+      g.beginPath(); g.arc(0, 0, rr * 0.58, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, 0, rr * 0.24, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+
+    // 5) ดอกบัวสีชมพูและใบบัวริมสระด้านล่างของผนัง
+    for (let i = 0; i < 24; i++) {
+      const bx = (i + 0.5) * (w / 24) + (rnd() - 0.5) * 20;
+      const by = h * (0.79 + rnd() * 0.16);
+      const bs = 18 + rnd() * 14;
+      g.save();
+      g.translate(bx, by);
+      g.strokeStyle = '#4e3c46';
+      g.lineWidth = 1.5;
+      for (const ang of [-0.55, -0.25, 0, 0.25, 0.55]) {
+        g.save();
+        g.rotate(ang);
+        g.fillStyle = Math.abs(ang) < 0.1 ? '#efb6c8' : '#f5d0dc';
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.quadraticCurveTo(bs * 0.45, -bs * 0.55, 0, -bs * 1.15);
+        g.quadraticCurveTo(-bs * 0.45, -bs * 0.55, 0, 0);
+        g.fill(); g.stroke();
+        g.restore();
+      }
+      g.restore();
+    }
+
+    // กรอบคิ้วสีทองบางล้อมรอบขอบภาพจิตรกรรมให้ดูสง่างาม
+    g.strokeStyle = 'rgba(218,176,78,0.65)';
+    g.lineWidth = 8;
+    g.strokeRect(8, 8, w - 16, h - 16);
   });
+  bodhiMuralTex.colorSpace = THREE.SRGBColorSpace;
 
   const roofMat = new THREE.MeshStandardMaterial({ map: teakRoofTex, roughness: 0.58, metalness: 0.04, emissive: 0x240b03, emissiveIntensity: 0.14, side: THREE.DoubleSide });
   const trimMat = new THREE.MeshStandardMaterial({ map: teakWoodTex, color: 0xffffff, roughness: 0.54, metalness: 0.05, emissive: 0x260b03, emissiveIntensity: 0.16 });
@@ -1572,10 +1676,10 @@ function buildBuddhaShrine() {
   ridgeCap.position.set(0, 8.50, 0);
   shrine.add(ridgeCap);
 
-  // 6) แผ่นผนังหินอ่อนสีเทาลายธรรมชาติทับหน้าผนังฉากหลังเดิม (ผนังเดิมอยู่หน้าสุดที่ lz = -2.98)
+  // 6) ผนังจิตรกรรมต้นโพธิ์สีเขียวอมฟ้า-ทอง ดอกกุหลาบ และสระบัว ทับหน้าผนังฉากหลังเดิม (lz = -2.96)
   const marbleWall = new THREE.Mesh(
     new THREE.PlaneGeometry(5.26, 3.92),
-    new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.45, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ map: bodhiMuralTex, roughness: 0.55, metalness: 0.04, emissive: 0x0b1c18, emissiveIntensity: 0.16 })
   );
   marbleWall.position.set(-0.57, 2.91, -2.96);
   marbleWall.receiveShadow = true;
@@ -1654,186 +1758,47 @@ function buildBuddhaShrine() {
     haloGroup.add(topFinial);
   }
 
-  // 8) องค์พระพุทธรูปปางมารวิชัยสีทองอร่าม (หลวงพ่อสวนกุหลาบ) บนแท่นฐานบัว (lz = -2.26, y = 1.21)
-  const buddha = new THREE.Group();
-  buddha.position.set(0, 1.21, -2.26);
-  shrine.add(buddha);
+  // 8) โหลดโมเดล 3 มิติองค์หลวงพ่อสวนกุหลาบองค์ใหม่ (ปั้นละเอียด 33,520 tris ด้วย Blender 5.3)
+  //    เนื้อสำริดรมดำ พระเนตรฝังมุก เม็ดพระศก บัวตูม ห่มผ้าสไบสีเหลืองทองสด ปางมารวิชัย บนฐานชุกชี (Pivot ฐานล่างสุดวางแนบสนิทที่ y = 1.21 ม.)
+  const lpAnchor = new THREE.Group();
+  lpAnchor.position.set(0, 1.21, -2.24);
+  shrine.add(lpAnchor);
   {
-    // 8.1 ฐานชุกชีและฐานบัวคว่ำ-บัวหงาย 3 ชั้น (LatheGeometry + กลีบบัวรอบฐาน 22 กลีบ)
-    const baseProfile = [
-      [0.0, 0.0], [0.92, 0.0], [0.92, 0.08], [0.85, 0.11], [0.85, 0.17],
-      [0.76, 0.21], [0.72, 0.26], [0.80, 0.34], [0.84, 0.40], [0.76, 0.44], [0.0, 0.44]
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const plinth = new THREE.Mesh(new THREE.LatheGeometry(baseProfile, 28), goldMat);
-    plinth.scale.set(1.06, 1.0, 0.78);
-    plinth.castShadow = true; plinth.receiveShadow = true;
-    buddha.add(plinth);
+    const lpLoader = new GLTFLoader();
+    lpLoader.load('model/luangpho.glb?v=1', (gltf) => {
+      const statue = gltf.scene;
+      statue.name = 'LuangPhoSuankularb_SculptedGLB';
+      statue.position.set(0, 0, 0);
+      statue.scale.set(1, 1, 1);
+      statue.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = !IS_MOBILE;
+        o.receiveShadow = true;
+        for (const m of [].concat(o.material)) {
+          if ('emissive' in m) {
+            const mn = (m.name || o.name || '').toLowerCase();
+            if (mn.includes('sabai')) {
+              // ขับความสว่างของผ้าสไบสีเหลืองทองสดให้โดดเด่นใต้หลังคาศาลา
+              m.emissive = new THREE.Color(0x4a2e00);
+              m.emissiveIntensity = 0.26;
+            } else if (mn.includes('pearl') || mn.includes('eye')) {
+              m.emissive = new THREE.Color(0x282622);
+              m.emissiveIntensity = 0.24;
+            } else {
+              // ไฮไลต์นุ่มนวลบนเนื้อสำริดรมดำเข้ม
+              m.emissive = new THREE.Color(0x16110e);
+              m.emissiveIntensity = 0.22;
+            }
+          }
+          m.needsUpdate = true;
+        }
+      });
+      lpAnchor.add(statue);
+    }, undefined, (err) => {
+      console.error('โหลด model/luangpho.glb ไม่สำเร็จ:', err);
+    });
 
-    const petalGeo = new THREE.SphereGeometry(0.11, 10, 8);
-    petalGeo.scale(0.95, 1.35, 0.42);
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      const pt = new THREE.Mesh(petalGeo, goldBrightMat);
-      pt.position.set(Math.cos(a) * 0.80 * 1.06, 0.32, Math.sin(a) * 0.80 * 0.78);
-      pt.rotation.y = -a + Math.PI / 2;
-      pt.rotation.x = 0.22;
-      buddha.add(pt);
-    }
-
-    // 8.2 พระเพลา (ท่าขัดสมาธิราบ ปางมารวิชัย)
-    const lapCore = new THREE.Mesh(new THREE.SphereGeometry(0.56, 22, 16), goldMat);
-    lapCore.scale.set(1.36, 0.36, 0.78);
-    lapCore.position.set(0, 0.56, 0.04);
-    lapCore.castShadow = true; lapCore.receiveShadow = true;
-    buddha.add(lapCore);
-
-    // ต้นขาซ้าย-ขวาและหัวเข่าทั้งสองข้าง
-    for (const side of [-1, 1]) {
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.175, 0.46, 10, 16), goldMat);
-      thigh.rotation.z = side * 1.28;
-      thigh.rotation.y = side * 0.36;
-      thigh.position.set(side * 0.38, 0.56, 0.14);
-      thigh.castShadow = true;
-      buddha.add(thigh);
-
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 12), goldMat);
-      knee.scale.set(1.05, 0.92, 1.0);
-      knee.position.set(side * 0.65, 0.55, 0.22);
-      knee.castShadow = true;
-      buddha.add(knee);
-    }
-    // หน้าแข้งพับด้านหน้า + ฝ่าพระบาทหงายบนตัก
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.68, 10, 16), goldMat);
-    shin.rotation.z = Math.PI / 2;
-    shin.position.set(0, 0.54, 0.30);
-    shin.castShadow = true;
-    buddha.add(shin);
-
-    // 8.3 พระวรกาย (ลำตัวผึ่งผาย เอวคอด ไหล่กว้างโค้งมนกลมกลืนแบบสุโขทัย/ชินราช)
-    const torsoProfile = [
-      [0.35, 0.60], [0.29, 0.78], [0.26, 0.94], [0.31, 1.12],
-      [0.39, 1.28], [0.41, 1.37], [0.34, 1.45], [0.21, 1.51], [0.115, 1.55]
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 26), goldMat);
-    torso.scale.set(1.06, 1.0, 0.65);
-    torso.castShadow = true; torso.receiveShadow = true;
-    buddha.add(torso);
-
-    // พระอังสา (ไหล่โค้งเนียนกลมกลืนกับลำตัวทั้ง 2 ข้าง)
-    for (const side of [-1, 1]) {
-      const shld = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), goldMat);
-      shld.scale.set(1.12, 0.88, 0.88);
-      shld.position.set(side * 0.35, 1.35, 0.0);
-      buddha.add(shld);
-    }
-
-    // ผ้าสังฆาฏิพาดเฉียงจากไหล่ซ้าย (+X เมื่อหันหน้าออก +Z) ลงหน้าอก
-    const sashCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.28, 1.46, -0.10),
-      new THREE.Vector3(0.30, 1.47, 0.13),
-      new THREE.Vector3(0.22, 1.24, 0.25),
-      new THREE.Vector3(0.11, 0.95, 0.23),
-      new THREE.Vector3(0.05, 0.70, 0.24)
-    ]);
-    const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 18, 0.048, 8, false), goldBrightMat);
-    sash.scale.set(1.32, 1.0, 0.42);
-    buddha.add(sash);
-
-    // 8.4 พระกรและพระหัตถ์ (ซ้ายหงายบนพระเพลา, ขวาปางมารวิชัยวางพาดเหนือพระชานุ)
-    // แขนซ้าย (+X ในพิกัดท้องถิ่นของพระที่หันหน้า +Z)
-    const leftArmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.37, 1.35, 0.0),
-      new THREE.Vector3(0.45, 1.04, 0.04),
-      new THREE.Vector3(0.36, 0.74, 0.22),
-      new THREE.Vector3(0.06, 0.68, 0.28)
-    ]);
-    const leftArm = new THREE.Mesh(new THREE.TubeGeometry(leftArmCurve, 20, 0.086, 12, false), goldMat);
-    leftArm.castShadow = true;
-    buddha.add(leftArm);
-    const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), goldBrightMat);
-    leftHand.scale.set(1.35, 0.42, 0.92);
-    leftHand.position.set(0.0, 0.68, 0.30);
-    buddha.add(leftHand);
-
-    // แขนขวา (-X) ปางมารวิชัย พาดลงเหนือเข่าขวา
-    const rightArmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.37, 1.35, 0.0),
-      new THREE.Vector3(-0.48, 1.04, 0.06),
-      new THREE.Vector3(-0.54, 0.74, 0.22),
-      new THREE.Vector3(-0.57, 0.56, 0.33),
-      new THREE.Vector3(-0.55, 0.43, 0.37)
-    ]);
-    const rightArm = new THREE.Mesh(new THREE.TubeGeometry(rightArmCurve, 22, 0.084, 12, false), goldMat);
-    rightArm.castShadow = true;
-    buddha.add(rightArm);
-
-    // 8.5 พระศอ พระพักตร์ พระกรรณยาว ขมวดพระเกศา พระเกตุมาลา และเปลวรัศมี
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.135, 0.20, 16), goldMat);
-    neck.position.set(0, 1.59, 0.01);
-    buddha.add(neck);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.205, 22, 18), goldBrightMat);
-    head.scale.set(0.92, 1.14, 0.96);
-    head.position.set(0, 1.84, 0.03);
-    head.castShadow = true;
-    buddha.add(head);
-
-    // ขมวดพระเกศา (ผมหยิกก้นหอยสีทองเข้มเล็กน้อยตัดกับพระพักตร์)
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.212, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), goldHairMat);
-    hairCap.scale.set(0.95, 1.06, 0.98);
-    hairCap.position.set(0, 1.88, 0.01);
-    buddha.add(hairCap);
-
-    // พระเกตุมาลา (มวยผมทรงโดม) + เปลวรัศมี
-    const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), goldHairMat);
-    ushnisha.scale.set(1.0, 0.85, 1.0);
-    ushnisha.position.set(0, 2.09, 0.01);
-    buddha.add(ushnisha);
-
-    const flameProfile = [
-      [0.0, 0.0], [0.052, 0.02], [0.062, 0.08], [0.036, 0.16], [0.022, 0.24], [0.004, 0.34], [0.0, 0.36]
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const finial = new THREE.Mesh(new THREE.LatheGeometry(flameProfile, 14), goldBrightMat);
-    finial.position.set(0, 2.13, 0.01);
-    finial.castShadow = true;
-    buddha.add(finial);
-
-    // พระกรรณยาวทั้งสองข้าง (ใบหูยาวจรดใกล้บ่าตามพุทธลักษณะ)
-    for (const side of [-1, 1]) {
-      const earCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.185, 1.90, 0.02),
-        new THREE.Vector3(side * 0.215, 1.79, 0.01),
-        new THREE.Vector3(side * 0.205, 1.65, 0.03),
-        new THREE.Vector3(side * 0.225, 1.62, 0.04)
-      ]);
-      const ear = new THREE.Mesh(new THREE.TubeGeometry(earCurve, 12, 0.026, 8, false), goldMat);
-      buddha.add(ear);
-    }
-
-    // สันพระนาสิกและคิ้วโค้งสงบสำรวม
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.09, 6), goldBrightMat);
-    nose.position.set(0, 1.83, 0.225);
-    nose.rotation.x = 0.25;
-    buddha.add(nose);
-
-    const browMat = new THREE.MeshStandardMaterial({ color: 0xb87a12, metalness: 0.7, roughness: 0.35 });
-    for (const side of [-1, 1]) {
-      const brow = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.008, 6, 12, Math.PI * 0.75), browMat);
-      brow.position.set(side * 0.062, 1.865, 0.205);
-      brow.rotation.z = side > 0 ? 0.32 : 0.48;
-      buddha.add(brow);
-      // เปลือกตาหลุบลงอย่างสงบ
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.012), browMat);
-      eye.position.set(side * 0.064, 1.845, 0.215);
-      eye.rotation.z = side * -0.10;
-      buddha.add(eye);
-    }
-    const lips = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.009, 6, 12, Math.PI), browMat);
-    lips.position.set(0, 1.755, 0.212);
-    lips.rotation.z = Math.PI;
-    buddha.add(lips);
-
-    // 8.6 กระถางเซรามิกสีเขียวเข้มคู่ซ้าย-ขวาข้างฐานพระ (ตามภาพอ้างอิง)
+    // กระถางเซรามิกสีเขียวเข้มคู่ซ้าย-ขวาข้างฐานพระ (คงไว้เหมือนเดิม)
     const potMat = new THREE.MeshStandardMaterial({ color: 0x355342, roughness: 0.38, metalness: 0.15 });
     const potGeo = new THREE.LatheGeometry([
       [0.0, 0.0], [0.11, 0.0], [0.16, 0.10], [0.14, 0.21], [0.10, 0.24], [0.13, 0.27]
@@ -1842,15 +1807,25 @@ function buildBuddhaShrine() {
       const pot = new THREE.Mesh(potGeo, potMat);
       pot.position.set(sx, 0.0, 0.05);
       pot.castShadow = true;
-      buddha.add(pot);
+      lpAnchor.add(pot);
     }
   }
 
-  // 9) ไฟส่องสว่างโทนทองอบอุ่นใต้ชายคาศาลา ส่ององค์พระและซุ้มเรือนแก้วให้งดงามทั้งกลางวันและกลางคืน
-  const shrineLight = new THREE.PointLight(0xffd280, 2.4, 12, 1.4);
-  shrineLight.position.set(0, 4.15, -0.95);
-  shrineLight.userData.dayIntensity = 2.4;
-  shrineLight.userData.nightIntensity = 4.5;
+  // 9) ไฟ Spotlight + PointLight โทนทองอบอุ่นใต้ชายคาศาลา ส่ององค์หลวงพ่อสำริดรมดำและผ้าสไบสีเหลืองทองให้โดดเด่นทั้งกลางวันและกลางคืน
+  const lpSpotTarget = new THREE.Object3D();
+  lpSpotTarget.position.set(0, 2.38, -2.24);
+  shrine.add(lpSpotTarget);
+  const shrineSpot = new THREE.SpotLight(0xffe6ba, 16.0, 15, Math.PI * 0.28, 0.62, 1.2);
+  shrineSpot.position.set(0, 4.25, 0.95);
+  shrineSpot.target = lpSpotTarget;
+  shrineSpot.userData.dayIntensity = 16.0;
+  shrineSpot.userData.nightIntensity = 38.0;
+  shrine.add(shrineSpot);
+
+  const shrineLight = new THREE.PointLight(0xffdca0, 3.2, 14, 1.3);
+  shrineLight.position.set(0, 4.05, -0.85);
+  shrineLight.userData.dayIntensity = 3.2;
+  shrineLight.userData.nightIntensity = 6.8;
   shrine.add(shrineLight);
 
   // 10) พุ่มไม้ประดับสีเขียวเข้มขนาบมุมหน้าซ้าย-ขวาของศาลา (ไม่ขวางบันไดทางขึ้น)
