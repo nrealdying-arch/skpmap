@@ -477,8 +477,8 @@ window.MAP_DATA = {
       plan: "งานวิทยบริการและห้องสมุด", equip: "ชั้นหนังสือ โต๊ะอ่านหนังสือ คอมพิวเตอร์สืบค้น เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ฝ่ายบุคคล", x: -62, z: 18, cx: -50, cz: 18, look: "W", w: 16, d: 18,
       plan: "ฝ่ายบริหารงานบุคคล", equip: "โต๊ะทำงานเจ้าหน้าที่ ตู้เอกสาร เครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -62.3, z: 75.0, cx: -65.1, cz: 82.8, look: "N", w: 14, d: 10,
-      plan: "งานประชาสัมพันธ์และโถงต้อนรับ (ด้านขวาของห้องน้ำชั้น 1 อาคารเฉลิมพระเกียรติ)", equip: "ผนังหินอ่อนป้ายไฟนีออน Suankularb PATHUMTHANI ตู้คีออส ประตูกระจกบานคู่ เคาน์เตอร์ต้อนรับ บอร์ดประชาสัมพันธ์" },
+    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -62.3, z: 75.2, cx: -65.1, cz: 82.8, look: "N", w: 14, d: 10,
+      plan: "งานประชาสัมพันธ์และโถงต้อนรับ (ด้านขวาของห้องน้ำชั้น 1 อาคารเฉลิมพระเกียรติ)", equip: "พื้นลายไม้ ผนังมู่ลี่และแอร์ เคาน์เตอร์เสียงตามสายไมค์ก้านยาว-ตู้แร็ค เครื่องพิมพ์และถาดเอกสารเขียวมิ้นต์ โต๊ะทำงานพร้อมตู้เย็น-ไมโครเวฟ ตู้เอกสารสีน้ำเงินและเขียว-ขาว โต๊ะกลางผ้าลายดอก และชั้นวางของ 4 ชั้น" },
     { b: 1, f: 1, n: "ธุรการ / ผู้อำนวยการ", x: -62, z: 68, cx: -50, cz: 68, look: "W", w: 16, d: 22,
       plan: "ฝ่ายอำนวยการและธุรการ", equip: "โต๊ะผู้บริหาร ชุดรับแขก ตู้ถ้วยรางวัล เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ห้องวิชาการ", x: -27, z: 96, cx: -27, cz: 86, look: "S", w: 20, d: 14,
@@ -2483,7 +2483,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  prLoader.load('model/pr_lobby.glb?v=4', (gltf) => {
+  prLoader.load('model/pr_lobby.glb?v=5', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
@@ -2530,6 +2530,42 @@ function buildPRLobby() {
     console.error('โหลด model/pr_lobby.glb ไม่สำเร็จ:', err);
   });
 
+  // โหลดเฟอร์นิเจอร์และพื้นลายไม้ภายในห้องประชาสัมพันธ์ทั้ง 4 โซน (model/pr_interior.glb) วางร่วมแกนกับโถงประตูบานคู่
+  prLoader.load('model/pr_interior.glb?v=2', (gltf) => {
+    const interior = gltf.scene;
+    interior.name = 'PRInterior_SculptedGLB';
+    interior.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /CabinetGlass/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !/Downlights|Blinds|Banner|AudioScreen/i.test(nm);
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.depthWrite = false; }
+        else if (/Downlights/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xfff2d6); m.emissiveIntensity = 1.8; }
+        else if (/AudioScreen/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x78d850); m.emissiveIntensity = 0.85; }
+        else if (/SchoolBanner|RingBinders/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x181818); m.emissiveIntensity = 0.14; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isWall) {
+        if (!/Downlights|VerticalBlinds|SchoolBanner/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      } else {
+        if (!/CabinetGlass|Papers|OrangeProps|RedPropsFlowers|FlowerLeaves|AudioScreen/i.test(nm)) obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(interior);
+    prLobbyGroup.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/pr_interior.glb ไม่สำเร็จ:', err);
+  });
+
   // แสงไฟนีออน Backlight ชมพู (ซ้าย) -> ฟ้า (ขวา) + โคมดาวน์ไลท์วอร์มไวท์บนฝ้าเพดาน + ไฟภายในห้องประชาสัมพันธ์
   // (ในพิกัดท้องถิ่น Three.js ของ anchor: +X=ขวา(เหนือ), +Y=บน, +Z=ด้านหน้าออกทางเดิน, -Z=ด้านในห้อง)
   const neonPinkLight = new THREE.PointLight(0xff38b0, 4.5, 9.5, 1.4);
@@ -2544,7 +2580,7 @@ function buildPRLobby() {
   neonBlueLight.userData.nightIntensity = 11.0;
   anchor.add(neonBlueLight);
 
-  for (const [lx, lz, di, ni] of [[-2.4, 3.6, 4.2, 8.5], [3.2, 3.6, 4.2, 8.5], [2.8, -2.0, 3.8, 8.2]]) {
+  for (const [lx, lz, di, ni] of [[-2.4, 3.6, 4.2, 8.5], [3.2, 3.6, 4.2, 8.5], [-0.4, -2.0, 4.2, 8.8], [2.2, -2.0, 4.8, 9.5], [4.8, -2.0, 4.2, 8.8]]) {
     const dl = new THREE.PointLight(0xffecc8, di, 14, 1.3);
     dl.position.set(lx, 3.22, lz);
     dl.userData.dayIntensity = di;
