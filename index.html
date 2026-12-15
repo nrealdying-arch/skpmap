@@ -307,7 +307,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=12",
-      "model/exterior.glb?v=10",
+      "model/exterior.glb?v=11",
       "model/interiors_b1.glb?v=11",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -1191,6 +1191,7 @@ async function loadRobloxModels() {
       buildPRLobby();         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
       buildBuilding8();       // โหลดโมเดล 3 มิติอาคาร 8 (ห้องปกครอง / อาคารสมาคมผู้ปกครองและครู 2559) เดินเข้าสำรวจด้านในได้
       buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
+      buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
     }
     model.updateMatrixWorld(true);
     buildObstacleIndex();
@@ -2750,6 +2751,70 @@ function buildBuilding13() {
     anchor.add(wl);
   }
 }
+
+// ---------- ร้านอาหารริมถนนฝั่งตรงข้ามหน้าโรงเรียน: "สถานีรวมมิตร" ----------
+const ruammitGroup = new THREE.Group();
+scene.add(ruammitGroup);
+function buildStaniRuammit() {
+  if (ruammitGroup.children.length) return;
+  // แทนที่โหนดเดิม 6681 + 6700 (X[125.12..138.51], Z[79.57..97.20]), หันหน้าออกถนน (-X โลก -> rotY = -PI/2)
+  const anchor = new THREE.Group();
+  anchor.name = 'StaniRuammitAnchor';
+  anchor.position.set(131.50, -0.14, 88.38);
+  anchor.rotation.y = -Math.PI / 2;
+  ruammitGroup.add(anchor);
+
+  const rmLoader = new GLTFLoader();
+  rmLoader.load('model/ruammit.glb?v=1', (gltf) => {
+    const rm = gltf.scene;
+    rm.name = 'StaniRuammit_SculptedGLB';
+    rm.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /DisplayGlass/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !/Bulbs|SignFront|FridgeFront|BoontermFront/i.test(nm);
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.depthWrite = false; }
+        else if (/SignFront/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xff9a8e); m.emissiveMap = m.map; m.emissiveIntensity = 1.15; }
+        else if (/FridgeFront/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x90d8ff); m.emissiveMap = m.map; m.emissiveIntensity = 0.72; }
+        else if (/BoontermFront/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xffc088); m.emissiveMap = m.map; m.emissiveIntensity = 0.45; }
+        else if (/Bulbs/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xffe098); m.emissiveIntensity = 2.8; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isWall) {
+        if (!/WaveRoof|GreenTarp|SignBox|SignFront|Timber/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      } else {
+        if (!/Bulbs|DisplayGlass|FreshVeggies|FoodItems|YellowGasHose/i.test(nm)) obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(rm);
+    ruammitGroup.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/ruammit.glb ไม่สำเร็จ:', err);
+  });
+
+  // ไฟหลอดกลมโทนอุ่นใต้หลังคาสถานีรวมมิตร (สว่างอบอุ่นสไตล์ร้านอาหารยามเย็น) + แสงสีฟ้าอ่อนจากตู้แช่
+  for (const [lx, lz, di, ni] of [[-5.4, 1.6, 1.8, 9.5], [-0.4, 1.6, 2.0, 10.0], [5.1, 1.6, 2.2, 11.0]]) {
+    const l = new THREE.PointLight(0xffd28a, di, 14, 1.4);
+    l.position.set(lx, 2.55, lz);
+    l.userData.dayIntensity = di;
+    l.userData.nightIntensity = ni;
+    anchor.add(l);
+  }
+  const fridgeGlow = new THREE.PointLight(0x55b8ff, 1.2, 6, 1.6);
+  fridgeGlow.position.set(-2.0, 1.6, -0.4);
+  fridgeGlow.userData.dayIntensity = 1.2;
+  fridgeGlow.userData.nightIntensity = 5.5;
+  anchor.add(fridgeGlow);
+}
 loadRobloxModels();
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
@@ -3718,7 +3783,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, campusPolishGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -3925,7 +3990,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
