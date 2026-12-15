@@ -2483,7 +2483,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  prLoader.load('model/pr_lobby.glb?v=3', (gltf) => {
+  prLoader.load('model/pr_lobby.glb?v=4', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
