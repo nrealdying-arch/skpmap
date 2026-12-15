@@ -308,7 +308,7 @@ window.MAP_DATA = {
     models: [
       "model/structure.glb?v=12",
       "model/exterior.glb?v=9",
-      "model/interiors_b1.glb?v=9",
+      "model/interiors_b1.glb?v=10",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
     ],
@@ -1463,6 +1463,35 @@ function buildCampusPolish() {
   addPavBand(0.14, 0.30, 30.52, -31.60, 8.10, -84.28, pavWhiteMat);
 
   campusPolishGroup.add(pav6Grp);
+
+  // 5) ป้ายหน้าห้อง 1210 กลุ่มบริหารวิชาการ (ACADEMIC AFFAIRS DEPARTMENT) โทนน้ำเงิน-ชมพู พร้อมตราโรงเรียน
+  //    แทนที่ป้ายเดิม node 161958 เหนือประตู 271108 ทางเดินชั้น 1 ปีกใต้ อาคารเฉลิมพระเกียรติ (X=3.74, Y=3.65, Z=88.72 หันหน้าออกทิศเหนือ -Z)
+  const sign1210Tex = new THREE.TextureLoader().load('photo/sign_1210.png?v=1');
+  sign1210Tex.colorSpace = THREE.SRGBColorSpace;
+  if (!IS_MOBILE) sign1210Tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const sign1210Grp = new THREE.Group();
+  sign1210Grp.name = 'Sign1210_AcademicAffairs';
+  sign1210Grp.position.set(3.74, 3.65, 88.72);
+  sign1210Grp.rotation.y = Math.PI;
+  const sign1210Back = new THREE.Mesh(
+    new THREE.BoxGeometry(1.74, 0.46, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x0a5e99, roughness: 0.45, metalness: 0.25 })
+  );
+  sign1210Back.position.set(0, 0, -0.016);
+  const sign1210Face = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.72, 0.45),
+    new THREE.MeshStandardMaterial({
+      map: sign1210Tex,
+      roughness: 0.36,
+      metalness: 0.06,
+      emissive: 0x222222,
+      emissiveMap: sign1210Tex,
+      emissiveIntensity: 0.28
+    })
+  );
+  sign1210Face.position.set(0, 0, 0.002);
+  sign1210Grp.add(sign1210Back, sign1210Face);
+  campusPolishGroup.add(sign1210Grp);
 }
 
 // ---------- ศาลาหลวงพ่อสวนกุหลาบ: หลังคาไม้สัก 2 ชั้น + เชิงชายไม้ฉลุ + องค์พระสีทอง + ซุ้มเรือนแก้ว ----------
