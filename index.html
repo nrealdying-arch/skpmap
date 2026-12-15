@@ -2068,7 +2068,7 @@ function buildAthletesDorm20() {
   dorm20Group.add(anchor);
 
   const dormLoader = new GLTFLoader();
-  dormLoader.load('model/dorm20.glb?v=1', (gltf) => {
+  dormLoader.load('model/dorm20.glb?v=2', (gltf) => {
     const dorm = gltf.scene;
     dorm.name = 'AthletesDorm20_SculptedGLB';
     dorm.traverse(o => {
