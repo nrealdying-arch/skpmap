@@ -308,7 +308,7 @@ window.MAP_DATA = {
     models: [
       "model/structure.glb?v=12",
       "model/exterior.glb?v=10",
-      "model/interiors_b1.glb?v=10",
+      "model/interiors_b1.glb?v=11",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
     ],
@@ -1500,6 +1500,35 @@ function buildCampusPolish() {
   sign1210Face.position.set(0, 0, 0.002);
   sign1210Grp.add(sign1210Back, sign1210Face);
   campusPolishGroup.add(sign1210Grp);
+
+  // 5b) ป้ายหน้าห้อง "ห้องช่อกุหลาบ" (CHOKULARB ROOM) โทนน้ำเงิน-ชมพู พร้อมตราโรงเรียน
+  //     แทนที่ป้ายเดิม node 209687 เหนือประตู 209673 ทางเดินชั้น 1 ปีกใต้ อาคารเฉลิมพระเกียรติ (X=-24.48, Y=3.65, Z=88.72 หันหน้าออกทิศเหนือ -Z)
+  const signChokTex = new THREE.TextureLoader().load('photo/sign_chokularb.png?v=1');
+  signChokTex.colorSpace = THREE.SRGBColorSpace;
+  if (!IS_MOBILE) signChokTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const signChokGrp = new THREE.Group();
+  signChokGrp.name = 'SignChokularb_Room';
+  signChokGrp.position.set(-24.48, 3.65, 88.72);
+  signChokGrp.rotation.y = Math.PI;
+  const signChokBack = new THREE.Mesh(
+    new THREE.BoxGeometry(1.74, 0.46, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x0a5e99, roughness: 0.45, metalness: 0.25 })
+  );
+  signChokBack.position.set(0, 0, -0.016);
+  const signChokFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.72, 0.45),
+    new THREE.MeshStandardMaterial({
+      map: signChokTex,
+      roughness: 0.36,
+      metalness: 0.06,
+      emissive: 0x222222,
+      emissiveMap: signChokTex,
+      emissiveIntensity: 0.28
+    })
+  );
+  signChokFace.position.set(0, 0, 0.002);
+  signChokGrp.add(signChokBack, signChokFace);
+  campusPolishGroup.add(signChokGrp);
 
   // 6) ชื่อโรงเรียนสีทองบนป้ายโรงเรียนหน้าประตูหลัก (node 271127 "ป้ายโรงเรียน": X=97.365, Y=1.56..4.88, Z=84.33..95.06)
   //    พร้อมแผ่นหินดำปิดช่องว่างใต้โค้งกรอบสีเหลืองให้เต็มเนียนเหมือนป้ายจริง และไฟส่องป้ายกลางคืน
