@@ -306,9 +306,9 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=6",
-      "model/exterior.glb?v=7",
-      "model/interiors_b1.glb?v=6",
+      "model/structure.glb?v=8",
+      "model/exterior.glb?v=8",
+      "model/interiors_b1.glb?v=8",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
     ],
@@ -1174,6 +1174,7 @@ async function loadRobloxModels() {
       buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบ และซุ้มเรือนแก้ว
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
       buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
+      buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
     }
     model.updateMatrixWorld(true);
     buildObstacleIndex();
@@ -1320,8 +1321,8 @@ function buildCampusPolish() {
   const treePts = [];
   let seed = 42;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // แนวสวนข้างอาคารเฉลิมพระเกียรติ (ตามภาพโดรน: ระหว่างลานเสาธงกับหน้าอาคารปีกใต้)
-  for (let x = -6; x <= 62; x += 8.5) treePts.push([x + (rnd() - 0.5) * 1.6, 66 + (rnd() - 0.5) * 2.5, 0.85 + rnd() * 0.35]);
+  // แนวสวนข้างอาคารเฉลิมพระเกียรติ (หยุดก่อนหน้าร้านกาแฟ x<=53 เพื่อไม่ให้ต้นไม้ใหญ่บังหน้าต่างร้านกาแฟ)
+  for (let x = -6; x <= 53; x += 8.5) treePts.push([x + (rnd() - 0.5) * 1.6, 66 + (rnd() - 0.5) * 2.5, 0.85 + rnd() * 0.35]);
   // แนวร่มไม้ริมทางเดินฝั่งตะวันตกของสนามฟุตบอล (ข้างประรำพิธีและศาลา)
   for (let z = -48; z <= 42; z += 11) treePts.push([-24 + (rnd() - 0.5) * 2, z, 0.95 + rnd() * 0.4]);
   // แนวต้นไม้รอบนอกฝั่งตะวันตกและฝั่งใต้ของโรงเรียน (เพิ่มบรรยากาศร่มรื่น)
@@ -2112,6 +2113,82 @@ function buildAthletesDorm20() {
     pl.userData.nightIntensity = 9.0;
     anchor.add(pl);
   }
+}
+
+// ---------- ร้านกาแฟ/นมสดริมสนามฟุตบอล (Rose Garden Cafe' / Cafe by Beyond milk) ----------
+const cafeGroup = new THREE.Group();
+scene.add(cafeGroup);
+function buildRoseGardenCafe() {
+  if (cafeGroup.children.length) return;
+  // พิกัดศูนย์กลางและระดับพื้นลานเดิมของร้านกาแฟใน Export.gltf: X:[58.40..72.50], Z:[53.14..65.50], Y=0.32m
+  const anchor = new THREE.Group();
+  anchor.name = 'RoseGardenCafeAnchor';
+  anchor.position.set(65.45, 0.32, 59.30);
+  cafeGroup.add(anchor);
+
+  const cafeLoader = new GLTFLoader();
+  cafeLoader.load('model/cafe.glb?v=1', (gltf) => {
+    const cafe = gltf.scene;
+    cafe.name = 'RoseGardenCafe_SculptedGLB';
+    cafe.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /Glass|LogoCircle|ThaiSlogan/i.test(nm);
+      const isLamp = /WarmLamps/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) {
+          m.transparent = true;
+          m.depthWrite = /LogoCircle|ThaiSlogan/i.test(nm) ? false : false;
+        }
+        if (isLamp && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xffdfa0);
+          m.emissiveIntensity = 0.9;
+        }
+        if (/BeyondWoodWall|BreakHeader|LogoCircle|ThaiSlogan/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x1a1816);
+          m.emissiveIntensity = 0.16;
+        }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isWall) {
+        if (!/LogoCircle|ThaiSlogan/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      } else {
+        obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(cafe);
+    cafeGroup.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/cafe.glb ไม่สำเร็จ:', err);
+  });
+
+  // ไฟโทนอุ่นภายในโซนที่นั่งฝั่งซ้ายและเคาน์เตอร์สั่งเครื่องดื่มฝั่งขวา เพื่อให้เห็นรายละเอียดผ่านกระจกใสชัดเจนทั้งกลางวันและกลางคืน
+  const loungeLight = new THREE.PointLight(0xffe6bd, 2.8, 14, 1.3);
+  loungeLight.position.set(-4.2, 4.2, 0.5);
+  loungeLight.userData.dayIntensity = 2.8;
+  loungeLight.userData.nightIntensity = 10.5;
+  anchor.add(loungeLight);
+
+  const counterLight = new THREE.PointLight(0xfff0d4, 2.6, 13, 1.3);
+  counterLight.position.set(2.8, 3.6, -2.0);
+  counterLight.userData.dayIntensity = 2.6;
+  counterLight.userData.nightIntensity = 9.5;
+  anchor.add(counterLight);
+
+  const frontSignLight = new THREE.PointLight(0xfff4df, 0.0, 14, 1.4);
+  frontSignLight.position.set(1.2, 4.2, 4.5);
+  frontSignLight.userData.dayIntensity = 0.0;
+  frontSignLight.userData.nightIntensity = 8.5;
+  anchor.add(frontSignLight);
 }
 loadRobloxModels();
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
@@ -3067,7 +3144,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -3267,7 +3344,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
