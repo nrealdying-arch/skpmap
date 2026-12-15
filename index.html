@@ -307,7 +307,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=12",
-      "model/exterior.glb?v=9",
+      "model/exterior.glb?v=10",
       "model/interiors_b1.glb?v=10",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -433,7 +433,7 @@ window.MAP_DATA = {
       x: -82.0, z: -4.0, w: 22, d: 44, topY: 10.5, rot: 0, wall: "#f6f3ee", roof: "#c97a63", roofStyle: "flat", photo: "photo/12.jpg", desc: "ห้องสมุดและส่วนต่อเติมด้านตะวันตกของอาคารเฉลิมพระเกียรติ" },
 
     { no: 13, name: "อาคารอุตสาหกรรม / ห้องปฏิบัติการ", type: "building", floors: 1,
-      x: -111.3, z: 125.3, w: 14, d: 36.4, topY: 11.9, rot: 0, wall: "#d5d8db", roof: "#8f969c", roofStyle: "gable", photo: "photo/13.jpg", desc: "อาคารปฏิบัติการคหกรรมและอุตสาหกรรม" },
+      x: -111.3, z: 125.3, w: 14, d: 36.4, topY: 6.8, rot: 0, wall: "#e6dfd1", roof: "#6e7478", roofStyle: "gable", photo: "photo/13.jpg", desc: "อาคารปฏิบัติการ 2 ห้อง: ห้องปฏิบัติการอุตสาหกรรม (4102 ฝั่งซ้าย) และห้องปฏิบัติการคหกรรม (4101 ฝั่งขวา) — เดินผ่านประตูม้วนเข้าไปสำรวจโต๊ะช่าง เครื่องมือ และโต๊ะเตรียมอาหารสเตนเลสด้านในได้" },
 
     { no: 17, name: "บ้านพักครู 3", type: "building", floors: 4,
       x: -85.2, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
@@ -456,7 +456,8 @@ window.MAP_DATA = {
     1: { 1: 0.95, 2: 8.33, 3: 13.05, 4: 18.09, 5: 23.15 },
     2: { 1: 0.65, 2: 7.88, 3: 12.61, 4: 17.07, 5: 21.70 },
     3: { 1: 0.70, 2: 10.78, 3: 16.50 },
-    8: { 1: 0.48 }
+    8: { 1: 0.48 },
+    13: { 1: 0.24 }
   },
 
   /* ตำแหน่งห้องเรียน — จุดหมาย (x, z) อยู่ภายในห้องเรียนจริง! พร้อมจุดเข้าทางเดิน (cx, cz) และรายละเอียดอุปกรณ์ */
@@ -464,6 +465,12 @@ window.MAP_DATA = {
     // ===== อาคาร 8: ห้องปกครอง (กลุ่มบริหารกิจการนักเรียน) =====
     { b: 8, f: 1, n: "ห้องปกครอง", x: 84.9, z: 65.2, cx: 84.9, cz: 70.8, look: "N", w: 18, d: 15,
       plan: "กลุ่มบริหารกิจการนักเรียน (STUDENT AFFAIRS OFFICE)", equip: "โต๊ะครูเวรฝ่ายปกครอง โต๊ะทำงานพร้อมคอมพิวเตอร์ 6 ชุด โซฟารับรองผู้ปกครอง ตู้เอกสารเหล็ก เครื่องกดน้ำดื่ม แอร์ และบอร์ดประกาศ" },
+
+    // ===== อาคาร 13: ห้องปฏิบัติการอุตสาหกรรม (4102) และห้องปฏิบัติการคหกรรม (4101) =====
+    { b: 13, f: 1, n: "4102 ห้องปฏิบัติการอุตสาหกรรม", x: -110.5, z: 132.1, cx: -101.8, cz: 132.1, look: "W", w: 13, d: 18,
+      plan: "ห้องปฏิบัติการอุตสาหกรรม (INDUSTRIAL LABORATORY)", equip: "โต๊ะช่างอุตสาหกรรม ปากกาจับชิ้นงาน แผงเครื่องมือช่าง สว่านแท่น ตู้เครื่องมือ พัดลมเพดาน/ตั้งพื้น และประตูม้วนเปิดโล่ง" },
+    { b: 13, f: 1, n: "4101 ห้องปฏิบัติการคหกรรม", x: -110.5, z: 118.6, cx: -101.8, cz: 118.6, look: "W", w: 13, d: 18,
+      plan: "ห้องปฏิบัติการคหกรรม (HOME ECONOMICS LABORATORY)", equip: "โต๊ะเตรียมอาหารสเตนเลส เคาน์เตอร์เตาแก๊ส-ซิงก์ล้าง ชั้นวางอุปกรณ์คหกรรม ตู้เย็น พัดลมตั้งพื้น และประตูม้วนเปิดโล่ง" },
 
     // ===== อาคาร 1: ชั้น 1 =====
     { b: 1, f: 1, n: "ห้องสมุด", x: -64, z: -19.2, cx: -50, cz: -19.2, look: "W", w: 26, d: 38,
@@ -1183,6 +1190,7 @@ async function loadRobloxModels() {
       buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
       buildPRLobby();         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
       buildBuilding8();       // โหลดโมเดล 3 มิติอาคาร 8 (ห้องปกครอง / อาคารสมาคมผู้ปกครองและครู 2559) เดินเข้าสำรวจด้านในได้
+      buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
     }
     model.updateMatrixWorld(true);
     buildObstacleIndex();
@@ -2608,6 +2616,75 @@ function buildBuilding8() {
   b8FrontLight.userData.nightIntensity = 12.0;
   anchor.add(b8FrontLight);
 }
+
+// ---------- อาคารหมายเลข 13: ห้องปฏิบัติการอุตสาหกรรม (4102 ฝั่งซ้าย) และห้องปฏิบัติการคหกรรม (4101 ฝั่งขวา) ----------
+const building13Group = new THREE.Group();
+scene.add(building13Group);
+function buildBuilding13() {
+  if (building13Group.children.length) return;
+  // พิกัดศูนย์กลางและขนาดฐานจริง 1:1 ของอาคาร 13 เดิมใน Export.gltf (node 4087): X[-118.25..-104.26], Z[107.16..143.52], minY=-0.06
+  // หมุน +90° ให้ด้านหน้า (-Y Blender) หันออกทางเดินคอนกรีต (+X โลก), ซ้าย (-X Blender) = +Z (4102 ใกล้หอถังน้ำ), ขวา (+X Blender) = -Z (4101)
+  const anchor = new THREE.Group();
+  anchor.name = 'Building13Anchor';
+  anchor.position.set(-111.255, -0.06, 125.340);
+  anchor.rotation.y = Math.PI / 2;
+  building13Group.add(anchor);
+
+  const b13Loader = new GLTFLoader();
+  b13Loader.load('model/building13.glb?v=1', (gltf) => {
+    const b13 = gltf.scene;
+    b13.name = 'Building13_SculptedGLB';
+    b13.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /ClearGlass/i.test(nm);
+      const isWire = /WireMeshVents/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !isWire && !/CeilingLEDs|Sign/i.test(nm);
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.depthWrite = false; }
+        else if (isWire) { m.transparent = true; m.alphaTest = 0.12; }
+        else if (/CeilingLEDs/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xf8fcff); m.emissiveIntensity = 1.9; }
+        else if (/Sign410[12]/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x22262c); m.emissiveMap = m.map; m.emissiveIntensity = 0.26; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isDoor) doorMeshes.push(o);
+      else if (isWall) {
+        if (!/Roof|WhiteSoffit|SteelTrusses|WireMeshVents|Sign410/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      } else {
+        if (!/CeilingLEDs/i.test(nm)) obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(b13);
+    building13Group.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/building13.glb ไม่สำเร็จ:', err);
+  });
+
+  // ไฟฟลูออเรสเซนต์ภายในห้องปฏิบัติการอุตสาหกรรม (ซ้าย -X) & คหกรรม (ขวา +X) + ไฟใต้ชายคาหน้าอาคาร
+  for (const [lx, lz, di, ni] of [[-11.0, 0.2, 4.0, 9.5], [-4.5, 0.2, 3.8, 9.0], [4.5, 0.2, 3.8, 9.0], [11.0, 0.2, 4.0, 9.5]]) {
+    const l = new THREE.PointLight(0xf8fbff, di, 18, 1.3);
+    l.position.set(lx, 4.0, lz);
+    l.userData.dayIntensity = di;
+    l.userData.nightIntensity = ni;
+    anchor.add(l);
+  }
+  for (const lx of [-11.2, 11.2]) {
+    const wl = new THREE.PointLight(0xfff6e8, 1.4, 15, 1.4);
+    wl.position.set(lx, 3.65, 6.2);
+    wl.userData.dayIntensity = 1.4;
+    wl.userData.nightIntensity = 9.0;
+    anchor.add(wl);
+  }
+}
 loadRobloxModels();
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
@@ -2879,6 +2956,12 @@ const NAV = { nodes: [], edges: [] };
   // ทางเข้าห้องปกครอง (อาคาร 8) จากถนนหน้าโรงเรียนผ่านประตูบานเลื่อนเข้ากลางห้อง
   const b8in = n(84.9, 0.48, 65.2, '8:1');
   e(g.b8f, b8in);
+  // ทางเข้าอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 ฝั่งซ้าย และคหกรรม 4101 ฝั่งขวา) จากทางเดินฝั่งตะวันตก
+  const b13f1 = n(-102, G, 118.6, 'g');
+  const b13f2 = n(-102, G, 132.1, 'g');
+  const b13in4101 = n(-110.5, 0.24, 118.6, '13:1');
+  const b13in4102 = n(-110.5, 0.24, 132.1, '13:1');
+  e(g.w1, b13f1); e(b13f1, b13f2); e(b13f1, b13in4101); e(b13f2, b13in4102);
 
   // อาคาร 1 เฉลิมพระเกียรติ: ทางเดินปีกตะวันตก (x = -50) + ทางเดินปีกใต้ (z = 86) + บันไดจริง 4 จุด
   const b1 = {};
@@ -3570,7 +3653,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, campusPolishGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -3641,7 +3724,7 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20) หรือห้องปกครอง (หมุด 8)
@@ -3651,6 +3734,12 @@ function pickHit(e) {
       if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
       if (p === dorm20Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 20) };
       if (p === building8Group) return { point: h.point, room: D.rooms3d.find(r => r.b === 8) || null, building: D.buildings.find(x => x.no === 8) };
+      if (p === building13Group) {
+        const r13 = h.point.z >= 125.34
+          ? D.rooms3d.find(r => r.b === 13 && r.n.includes('4102'))
+          : D.rooms3d.find(r => r.b === 13 && r.n.includes('4101'));
+        return { point: h.point, room: r13 || null, building: D.buildings.find(x => x.no === 13) };
+      }
       p = p.parent;
     }
     const room = roomAt(h.point.x, h.point.y, h.point.z);
@@ -3771,7 +3860,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup, building8Group] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
