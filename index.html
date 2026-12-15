@@ -307,7 +307,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=6",
-      "model/exterior.glb?v=6",
+      "model/exterior.glb?v=7",
       "model/interiors_b1.glb?v=6",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -444,8 +444,8 @@ window.MAP_DATA = {
     { no: 19, name: "บ้านพักครู 1", type: "building", floors: 4,
       x: 17.0, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
 
-    { no: 20, name: "หอพักนักกีฬา", type: "building", floors: 4,
-      x: 70.6, z: 189.4, w: 51, d: 24.4, topY: 24.0, rot: 0, wall: "#f3efe6", roof: "#d98a9a", roofStyle: "gable", photo: "", desc: "หอพักนักกีฬาและบ้านพักด้านทิศใต้" },
+    { no: 20, name: "หอพักนักกีฬา", type: "building", floors: 1,
+      x: 70.6, z: 189.4, w: 51.0, d: 24.4, topY: 7.4, rot: 0, wall: "#f3efe6", roof: "#d98a9a", roofStyle: "gable", photo: "photo/20.jpg", desc: "หอพักนักกีฬาฟุตบอล (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) อาคารชั้นเดียวแฝดผนังลายไม้หลังคาสีน้ำเงินและปีกหอพักหลังคาเมทัลชีทสีชมพู-ฟ้า พร้อมลานกระเบื้องและรั้วเมทัลชีทสีเทาเข้ม" },
 
     { no: 21, name: "อาคารด้านเหนือ (Modern House)", type: "building", floors: 3,
       x: -87.2, z: -250.5, w: 31.6, d: 31.5, topY: 11.0, rot: 0, wall: "#f4f4f4", roof: "#a8432f", roofStyle: "gable", photo: "", desc: "อาคารบริเวณทิศเหนือของโรงเรียน" }
@@ -635,6 +635,7 @@ try {
       if (def) {
         if (def.photo) b.photo = def.photo;
         if (typeof def.topY === 'number') b.topY = def.topY;
+        if (String(b.no) === '20') { b.floors = def.floors; b.desc = def.desc; }
       }
     }
     D.buildings = draftB;
@@ -1170,8 +1171,9 @@ async function loadRobloxModels() {
       outerGround.position.y = -0.35;
       buildRoofTexts();       // วางตัวอักษรบนหลังคาทั้ง 3 ผืนให้แนบสนิทกับความลาดเอียงหลังคา
       buildCampusPolish();    // เพิ่มต้นไม้รอบลาน/แนวสนาม และประตูฟุตบอลให้ฉากสมบูรณ์เหมือนจริง
-      buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบสีทอง และซุ้มเรือนแก้ว
+      buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบ และซุ้มเรือนแก้ว
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
+      buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
     }
     model.updateMatrixWorld(true);
     buildObstacleIndex();
@@ -2050,6 +2052,66 @@ function buildRamaVMonument() {
   kingLight.userData.dayIntensity = 3.6;
   kingLight.userData.nightIntensity = 7.5;
   mon.add(kingLight);
+}
+
+// ---------- หอพักนักกีฬา (หมุด 20: สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม ----------
+const dorm20Group = new THREE.Group();
+scene.add(dorm20Group);
+function buildAthletesDorm20() {
+  if (dorm20Group.children.length) return;
+  // พิกัดศูนย์กลางและระดับพื้นดินจริงของอาคาร 20 เดิมใน Export.gltf (node 209995):
+  // X:[45.12..96.14] (cx=70.63, w=51.02m), Z:[177.25..201.65] (cz=189.45, d=24.40m), พื้นฐาน y=-0.23m
+  const anchor = new THREE.Group();
+  anchor.name = 'AthletesDorm20Anchor';
+  anchor.position.set(70.63, -0.23, 189.45);
+  dorm20Group.add(anchor);
+
+  const dormLoader = new GLTFLoader();
+  dormLoader.load('model/dorm20.glb?v=1', (gltf) => {
+    const dorm = gltf.scene;
+    dorm.name = 'AthletesDorm20_SculptedGLB';
+    dorm.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk;
+      o.receiveShadow = !IS_MOBILE;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if ((m.name || '').includes('ClubSign') && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x201c1a);
+          m.emissiveIntensity = 0.24;
+        }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isWall) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      else obstacleMeshes.push(o);
+    });
+    anchor.add(dorm);
+    dorm20Group.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/dorm20.glb ไม่สำเร็จ:', err);
+  });
+
+  // ไฟส่องสว่างโถงทางเข้า ป้ายสโมสรฟุตบอลฯ และระเบียงหอพักในโหมดกลางคืน
+  const signLight = new THREE.PointLight(0xfff1d6, 0.0, 18, 1.4);
+  signLight.position.set(8.5, 4.8, -11.6);
+  signLight.userData.dayIntensity = 0.0;
+  signLight.userData.nightIntensity = 14.0;
+  anchor.add(signLight);
+
+  for (const lx of [0.0, -10.0, -19.0]) {
+    const pl = new THREE.PointLight(0xf2f7ff, 0.0, 15, 1.5);
+    pl.position.set(lx, 3.1, -9.0);
+    pl.userData.dayIntensity = 0.0;
+    pl.userData.nightIntensity = 9.0;
+    anchor.add(pl);
+  }
 }
 loadRobloxModels();
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
@@ -3005,7 +3067,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -3076,14 +3138,15 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
-    // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10) หรือพระบรมรูป ร.5 (หมุด 23)
+    // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23) หรือหอพักนักกีฬา (หมุด 20)
     let p = h.object;
     while (p) {
       if (p === buddhaShrineGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 10) };
       if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
+      if (p === dorm20Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 20) };
       p = p.parent;
     }
     const room = roomAt(h.point.x, h.point.y, h.point.z);
@@ -3204,7 +3267,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
