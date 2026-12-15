@@ -1347,6 +1347,28 @@ function buildCampusPolish() {
     crowns2.setColorAt(i, col.setHSL(0.26 + rnd() * 0.05, 0.52, 0.34 + rnd() * 0.08));
   });
   campusPolishGroup.add(trunks, crowns1, crowns2);
+
+  // 3) ติดตราโรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี บนวงกลมสีเทาตรงแถบสีชมพูของฉากหลังเวทีโดมอเนกประสงค์
+  //    พิกัดวงกลมเดิมใน Export.gltf (node 174005 "เวที/Part"): X=[-11.924..-11.847], Y=[9.197..11.157], Z=[139.877..141.837] (เส้นผ่านศูนย์กลาง 1.96 ม.)
+  const stageLogoTex = new THREE.TextureLoader().load('photo/skp_logo.png?v=1');
+  stageLogoTex.colorSpace = THREE.SRGBColorSpace;
+  if (!IS_MOBILE) stageLogoTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const stageLogoMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.99, 48),
+    new THREE.MeshStandardMaterial({
+      map: stageLogoTex,
+      transparent: true,
+      roughness: 0.42,
+      metalness: 0.04,
+      emissive: 0x222222,
+      emissiveMap: stageLogoTex,
+      emissiveIntensity: 0.22
+    })
+  );
+  stageLogoMesh.name = 'StagePinkStrip_SchoolLogo';
+  stageLogoMesh.position.set(-11.82, 10.177, 140.857);
+  stageLogoMesh.rotation.y = Math.PI / 2;
+  campusPolishGroup.add(stageLogoMesh);
 }
 
 // ---------- ศาลาหลวงพ่อสวนกุหลาบ: หลังคาไม้สัก 2 ชั้น + เชิงชายไม้ฉลุ + องค์พระสีทอง + ซุ้มเรือนแก้ว ----------
