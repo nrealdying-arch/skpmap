@@ -306,7 +306,7 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=8",
+      "model/structure.glb?v=10",
       "model/exterior.glb?v=8",
       "model/interiors_b1.glb?v=8",
       "model/interiors_b2.glb?v=6",
@@ -465,8 +465,8 @@ window.MAP_DATA = {
       plan: "งานวิทยบริการและห้องสมุด", equip: "ชั้นหนังสือ โต๊ะอ่านหนังสือ คอมพิวเตอร์สืบค้น เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ฝ่ายบุคคล", x: -62, z: 18, cx: -50, cz: 18, look: "W", w: 16, d: 18,
       plan: "ฝ่ายบริหารงานบุคคล", equip: "โต๊ะทำงานเจ้าหน้าที่ ตู้เอกสาร เครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -62, z: 42, cx: -50, cz: 42, look: "W", w: 16, d: 18,
-      plan: "งานประชาสัมพันธ์", equip: "เคาน์เตอร์ต้อนรับ ระบบเสียงตามสาย บอร์ดประกาศ" },
+    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -58.5, z: 38.8, cx: -49.2, cz: 41.6, look: "W", w: 14, d: 14,
+      plan: "งานประชาสัมพันธ์และโถงต้อนรับ", equip: "ผนังหินอ่อนป้ายไฟนีออน Suankularb PATHUMTHANI ตู้คีออส ประตูกระจกบานคู่ เคาน์เตอร์ต้อนรับ บอร์ดประชาสัมพันธ์" },
     { b: 1, f: 1, n: "ธุรการ / ผู้อำนวยการ", x: -62, z: 68, cx: -50, cz: 68, look: "W", w: 16, d: 22,
       plan: "ฝ่ายอำนวยการและธุรการ", equip: "โต๊ะผู้บริหาร ชุดรับแขก ตู้ถ้วยรางวัล เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ห้องวิชาการ", x: -27, z: 96, cx: -27, cz: 86, look: "S", w: 20, d: 14,
@@ -1175,6 +1175,7 @@ async function loadRobloxModels() {
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
       buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
       buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
+      buildPRLobby();         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
     }
     model.updateMatrixWorld(true);
     buildObstacleIndex();
@@ -2212,6 +2213,89 @@ function buildRoseGardenCafe() {
   frontSignLight.userData.nightIntensity = 8.5;
   anchor.add(frontSignLight);
 }
+
+// ---------- โถงทางเดินหน้าห้องประชาสัมพันธ์ (อาคาร 1 ชั้น 1: ผนังหินอ่อน ป้ายไฟนีออน Suankularb ตู้คีออส ประตูบานคู่) ----------
+const prLobbyGroup = new THREE.Group();
+scene.add(prLobbyGroup);
+function buildPRLobby() {
+  if (prLobbyGroup.children.length) return;
+  // พิกัดผนังทางเดินปีกตะวันตก อาคาร 1 ชั้น 1 (X=-54.44, Y=1.14, Z=41.60), หมุน +90° ให้ด้านหน้า (-Y Blender) หันออกทางเดิน (+X โลก)
+  const anchor = new THREE.Group();
+  anchor.name = 'PRLobbyAnchor';
+  anchor.position.set(-54.44, 1.14, 41.60);
+  anchor.rotation.y = Math.PI / 2;
+  prLobbyGroup.add(anchor);
+
+  const prLoader = new GLTFLoader();
+  prLoader.load('model/pr_lobby.glb?v=2', (gltf) => {
+    const lobby = gltf.scene;
+    lobby.name = 'PRLobby_SculptedGLB';
+    lobby.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /Glass|NeonHeroSign/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !/Ceiling|Downlights|Skylight/i.test(nm);
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (/NeonHeroSign/i.test(nm)) {
+          m.transparent = true;
+          m.depthWrite = false;
+          if ('emissive' in m) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 1.15; }
+        } else if (/Glass/i.test(nm)) {
+          m.transparent = true;
+          m.depthWrite = false;
+        } else if (/Downlights/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xffefc8); m.emissiveIntensity = 1.6;
+        } else if (/SkylightGlow/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xbce0ff); m.emissiveIntensity = 1.1;
+        } else if (/TransomBanner|KioskFront|MarbleHero/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x1c1a1c); m.emissiveIntensity = 0.16;
+        }
+        m.needsUpdate = true;
+      }
+      if (isWalk) walkableMeshes.push(o);
+      else if (isDoor) doorMeshes.push(o); // ประตูบานคู่เดินผ่านเข้าไปในห้องประชาสัมพันธ์ได้!
+      else if (isWall) {
+        if (!/NeonHeroSign|Ceiling|Downlights|Skylight/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      } else {
+        obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(lobby);
+    prLobbyGroup.updateMatrixWorld(true);
+    buildObstacleIndex();
+  }, undefined, (err) => {
+    console.error('โหลด model/pr_lobby.glb ไม่สำเร็จ:', err);
+  });
+
+  // แสงไฟนีออน Backlight ชมพู (ซ้าย) -> ฟ้า (ขวา) + โคมดาวน์ไลท์วอร์มไวท์บนฝ้าเพดาน + ไฟภายในห้องประชาสัมพันธ์
+  // (ในพิกัดท้องถิ่น Three.js ของ anchor: +X=ขวา(เหนือ), +Y=บน, +Z=ด้านหน้าออกทางเดิน, -Z=ด้านในห้อง)
+  const neonPinkLight = new THREE.PointLight(0xff38b0, 4.5, 9.5, 1.4);
+  neonPinkLight.position.set(-3.3, 2.35, 0.75);
+  neonPinkLight.userData.dayIntensity = 4.5;
+  neonPinkLight.userData.nightIntensity = 11.0;
+  anchor.add(neonPinkLight);
+
+  const neonBlueLight = new THREE.PointLight(0x18ccff, 4.5, 9.5, 1.4);
+  neonBlueLight.position.set(-0.3, 2.35, 0.75);
+  neonBlueLight.userData.dayIntensity = 4.5;
+  neonBlueLight.userData.nightIntensity = 11.0;
+  anchor.add(neonBlueLight);
+
+  for (const [lx, lz, di, ni] of [[-2.4, 3.6, 4.2, 8.5], [3.2, 3.6, 4.2, 8.5], [2.8, -3.4, 3.8, 8.2]]) {
+    const dl = new THREE.PointLight(0xffecc8, di, 14, 1.3);
+    dl.position.set(lx, 3.22, lz);
+    dl.userData.dayIntensity = di;
+    dl.userData.nightIntensity = ni;
+    anchor.add(dl);
+  }
+}
 loadRobloxModels();
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
@@ -3166,7 +3250,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -3366,7 +3450,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
