@@ -703,6 +703,9 @@ window.MAP_DATA = {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// ขนาดตัวละครผู้เล่น (ลดลง 10% = 0.9 เท่าของเดิม) และระดับสายตาจากพื้น (เดิม 1.6 ม. -> 1.44 ม.)
+const PLAYER_SCALE = 0.9;
+const EYE_H = 1.6 * PLAYER_SCALE;
 
 const FLOOR_H = 4.6;
 const DRAFT_KEY = 'skp-3dmap-buildings-v6-audited';
@@ -3368,7 +3371,7 @@ const b1Elev = {
     if (!this.insideCabin) {
       const curFl = this.getFloor(this.currentFloor);
       if (curFl.openAmt > 0.5 && this.nearDist < 2.6) {
-        camera.position.set(Math.max(-69.35, Math.min(-67.95, curFl.cx)), curFl.y + 1.6, 87.95);
+        camera.position.set(Math.max(-69.35, Math.min(-67.95, curFl.cx)), curFl.y + EYE_H, 87.95);
         lastFloorCache = { x: camera.position.x, z: camera.position.z, y: curFl.y };
         this.insideCabin = true;
       } else {
@@ -3635,16 +3638,16 @@ function buildBuilding1Elevator() {
     const rSide = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.86, 12), cabRailMat);
     rSide.rotation.x = Math.PI * 0.5; rSide.position.set(rx, 0.96, 88.02); cabin.add(rSide);
   }
-  // แผงปุ่มกดชั้น 1-5 ภายในห้องโดยสาร (COP บนผนังด้านซ้ายมือเมื่อมองออกจากลิฟต์ / ขวามือเมื่อเดินเข้า)
-  const copBack = addBox(cabin, -69.69, -69.62, 0.98, 1.86, 87.10, 87.48, callBoxMat, 'cabinVisual');
+  // แผงปุ่มกดชั้น 1-5 ภายในห้องโดยสาร (COP บนผนังด้านขวามือเมื่อยืนในลิฟต์หันหน้าออกประตู = ผนัง +X ติดกรอบประตู)
+  const copBack = addBox(cabin, -67.67, -67.60, 0.98, 1.86, 87.10, 87.48, callBoxMat, 'cabinVisual');
   const copLed = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.11), ledMat);
-  copLed.position.set(-69.61, 1.74, 87.29); copLed.rotation.y = Math.PI * 0.5; cabin.add(copLed);
+  copLed.position.set(-67.685, 1.74, 87.29); copLed.rotation.y = -Math.PI * 0.5; cabin.add(copLed);
   for (let f = 1; f <= 5; f++) {
     const bMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.25 });
     const bMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.025, 14), bMat);
     bMesh.rotation.z = Math.PI * 0.5;
     const row = Math.floor((5 - f) / 2), colIdx = (5 - f) % 2;
-    bMesh.position.set(-69.61, 1.54 - row * 0.14, 87.22 + colIdx * 0.14);
+    bMesh.position.set(-67.69, 1.54 - row * 0.14, 87.36 - colIdx * 0.14);   // คอลัมน์แรกอยู่ขวามือเมื่อหันหน้าเข้าแผง (เหมือนเดิม)
     bMesh.userData = { role: 'elevCop', elevCopFloor: f };
     cabin.add(bMesh);
     b1ElevInteractMeshes.push(bMesh);
@@ -3678,7 +3681,7 @@ function updateBuilding1Elevator(dt) {
   }
 
   // 1) ตรวจว่าผู้เล่นยืนอยู่ในห้องโดยสาร หรือยืนใกล้ประตูลิฟต์ชั้นใด (ระยะ <= 2.2 เมตร)
-  const px = camera.position.x, pz = camera.position.z, footY = camera.position.y - 1.6;
+  const px = camera.position.x, pz = camera.position.z, footY = camera.position.y - EYE_H;
   const inCabinXZ = (px >= -69.82 && px <= -67.48 && pz >= 86.78 && pz <= 89.24);
   const inCabinY = Math.abs(footY - b1Elev.cabinY) < 1.6;
   b1Elev.insideCabin = (b1Elev.state === 'moving' && b1Elev.riderInside) || (inCabinXZ && inCabinY);
@@ -3739,7 +3742,7 @@ function updateBuilding1Elevator(dt) {
     b1Elev.updateLedDisplay(passF, dirSym);
 
     if (b1Elev.riderInside) {
-      camera.position.y = b1Elev.cabinY + 1.6;
+      camera.position.y = b1Elev.cabinY + EYE_H;
       lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b1Elev.cabinY };
       fallVel = 0; isGrounded = true; coyoteT = 0.12;
     }
@@ -3749,7 +3752,7 @@ function updateBuilding1Elevator(dt) {
       b1Elev.currentFloor = b1Elev.targetFloor;
       b1Elev.displayFloor = b1Elev.currentFloor;
       if (b1Elev.riderInside) {
-        camera.position.y = b1Elev.cabinY + 1.6;
+        camera.position.y = b1Elev.cabinY + EYE_H;
         lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b1Elev.cabinY };
         mascotGround = null;
         updateFloorBar(camera.position.x, b1Elev.cabinY, camera.position.z);
@@ -3883,7 +3886,7 @@ const b2Elev = {
     if (!this.insideCabin) {
       const curFl = this.getFloor(this.currentFloor);
       if (curFl.openAmt > 0.5 && this.nearDist < 2.8) {
-        camera.position.set(-48.10, curFl.y + 1.6, -148.52);
+        camera.position.set(-48.10, curFl.y + EYE_H, -148.52);
         lastFloorCache = { x: camera.position.x, z: camera.position.z, y: curFl.y };
         this.insideCabin = true;
       } else {
@@ -4057,7 +4060,7 @@ function buildBuilding2Elevator() {
   b2ElevGroup.add(anchor);
 
   const glbLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resE2) => glbLoader.load('model/elevator_b2.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resE2) => glbLoader.load('model/elevator_b2.glb?v=2', (gltf) => {
     const sc = gltf.scene;
     let cabinRoot = null;
     sc.traverse(o => {
@@ -4098,15 +4101,15 @@ function buildBuilding2Elevator() {
 
       // ติดตั้งแผงปุ่มกด 3 มิติ (COP 1-5) + จอ LED + ไฟเพดาน PointLight ภายในกระเช้าลิฟต์แก้ว
       const copLed = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.11), ledMat);
-      copLed.position.set(0.30, 1.74, 1.28);
-      copLed.rotation.y = Math.PI;
+      copLed.position.set(0.44, 1.74, -1.28);   // ย้ายไปผนังขวามือ (-Z) เมื่อยืนในลิฟต์หันหน้าออกประตู
+      copLed.rotation.y = 0;
       cabinRoot.add(copLed);
       for (let f = 1; f <= 5; f++) {
         const bMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.25 });
         const bMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.025, 14), bMat);
         bMesh.rotation.x = Math.PI * 0.5;
         const row = Math.floor((5 - f) / 2), colIdx = (5 - f) % 2;
-        bMesh.position.set(0.22 + colIdx * 0.14, 1.54 - row * 0.14, 1.27);
+        bMesh.position.set(0.51 - colIdx * 0.14, 1.54 - row * 0.14, -1.27);
         bMesh.userData = { role: 'elevCop', elevCopFloor: f };
         cabinRoot.add(bMesh);
         b2ElevInteractMeshes.push(bMesh);
@@ -4140,7 +4143,7 @@ function updateBuilding2Elevator(dt) {
     return;
   }
 
-  const px = camera.position.x, pz = camera.position.z, footY = camera.position.y - 1.6;
+  const px = camera.position.x, pz = camera.position.z, footY = camera.position.y - EYE_H;
   const inCabinXZ = (px >= -49.95 && px <= -45.45 && pz >= -150.00 && pz <= -147.04);
   const inCabinY = Math.abs(footY - b2Elev.cabinY) < 1.6;
   b2Elev.insideCabin = (b2Elev.state === 'moving' && b2Elev.riderInside) || (inCabinXZ && inCabinY);
@@ -4189,7 +4192,7 @@ function updateBuilding2Elevator(dt) {
     b2Elev.updateLedDisplay(passF, b2Elev.endY > b2Elev.startY ? '▲' : '▼');
 
     if (b2Elev.riderInside) {
-      camera.position.y = b2Elev.cabinY + 1.6;
+      camera.position.y = b2Elev.cabinY + EYE_H;
       lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
       fallVel = 0; isGrounded = true; coyoteT = 0.12;
     }
@@ -4199,7 +4202,7 @@ function updateBuilding2Elevator(dt) {
       b2Elev.currentFloor = b2Elev.targetFloor;
       b2Elev.displayFloor = b2Elev.currentFloor;
       if (b2Elev.riderInside) {
-        camera.position.y = b2Elev.cabinY + 1.6;
+        camera.position.y = b2Elev.cabinY + EYE_H;
         lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
         mascotGround = null;
         updateFloorBar(camera.position.x, b2Elev.cabinY, camera.position.z);
@@ -4772,7 +4775,7 @@ function enterWalk() {
   const s = D.school.walkStart;
   const gy = groundAt(s.x, s.z, 3.0);
   const pos = findFreeSpawn(s.x, s.z, gy);
-  camera.position.set(pos.x, gy + 1.6, pos.z);
+  camera.position.set(pos.x, gy + EYE_H, pos.z);
   lastFloorCache = { x: pos.x, z: pos.z, y: gy };
   fallVel = 0; isGrounded = true; coyoteT = 0.12;
   yaw = s.yaw || 0; pitch = 0;
@@ -5020,7 +5023,7 @@ function computeRoute(dest) {
     const L = Math.hypot(A.x - B.x, A.z - B.z) + Math.abs(A.y - B.y) * (kind === 'stair' ? 2.2 : 1);
     (adj[a] = adj[a] || []).push([b, L]); (adj[b] = adj[b] || []).push([a, L]);
   }
-  const sp = walking ? { x: camera.position.x, y: camera.position.y - (flyMode ? 2.4 : 1.6), z: camera.position.z } : { x: 96, y: 0.2, z: 86 };
+  const sp = walking ? { x: camera.position.x, y: camera.position.y - (flyMode ? 2.4 : EYE_H), z: camera.position.z } : { x: 96, y: 0.2, z: 86 };
   if (walking && flyMode && sp.y > 4) sp.y = 0.2;
 
   // หากผู้ใช้อยู่ภายในห้องเรียนหรือภายในอาคาร ให้เดินออกหน้าประตูห้องเดิมสู่โถงทางเดินชั้นนั้นก่อน (ไม่ลากตัดทะลุกำแพง)
@@ -5122,7 +5125,7 @@ function startAuto(isFly) {
   if (!route) return;
   if (walking) route = computeRoute(route.dest) || route, drawRoute();
   startFP(); setFly(isFly); setAuto(0); collide = false; dive = null;
-  ap = { s: 0, isFly, h: isFly ? 9 : 1.6 };
+  ap = { s: 0, isFly, h: isFly ? 9 : EYE_H };
   setWhere(isFly ? '✈️ กำลังบินไป ' + route.name : '🚶 กำลังเดินไป ' + route.name);
 }
 function updateAuto(dt) {
@@ -5131,7 +5134,7 @@ function updateAuto(dt) {
   ap.s = Math.min(route.len, ap.s + sp * dt);
   const u = route.len > 0 ? ap.s / route.len : 1, p = route.path.getPointAt(u), tg = route.path.getTangentAt(u);
   const indoor = p.y > 0.6 || !!roomAt(p.x, p.y + 1, p.z);
-  const h = ap.isFly ? (indoor ? 2.0 : 9) : 1.6, k = 1 - Math.exp(-3 * dt);
+  const h = ap.isFly ? (indoor ? 2.0 : 9) : EYE_H, k = 1 - Math.exp(-3 * dt);
   ap.h += (h - ap.h) * k;
   camera.position.set(p.x, p.y + ap.h, p.z);
   if (Math.hypot(tg.x, tg.z) > 0.2) {
@@ -5143,7 +5146,7 @@ function updateAuto(dt) {
     const destRoom = route.dest?.room;
     ap = null; collide = !flyMode;
     if (!flyMode) {
-      const fy = camera.position.y - 1.6;
+      const fy = camera.position.y - EYE_H;
       const safeP = findFreeSpawn(camera.position.x, camera.position.z, fy);
       camera.position.x = safeP.x; camera.position.z = safeP.z;
       lastFloorCache = { x: safeP.x, z: safeP.z, y: fy };
@@ -5168,7 +5171,7 @@ $('rJump').addEventListener('click', () => {
   const tx = b.x + p[0], tz = b.z + p[1] + Math.max(b.d || 12, 12) / 2 + 8;
   const gy = groundAt(tx, tz, 4);
   const safeP = findFreeSpawn(tx, tz, gy);
-  camera.position.set(safeP.x, gy + 1.6, safeP.z);
+  camera.position.set(safeP.x, gy + EYE_H, safeP.z);
   lastFloorCache = { x: safeP.x, z: safeP.z, y: gy };
   yaw = 0; pitch = 0; setWhere('📍 ' + b.name);
 });
@@ -5193,7 +5196,7 @@ function goToRoom(r) {
   const useY = Math.abs(fy - fyEst) < 2.2 ? fy : fyEst;
   const safeP = findFreeSpawn(r.x, r.z, useY);
   startFP(); setFly(false); setAuto(0); ap = null; collide = true; fallVel = 0; isGrounded = true; coyoteT = 0.12;
-  camera.position.set(safeP.x, useY + 1.6, safeP.z);
+  camera.position.set(safeP.x, useY + EYE_H, safeP.z);
   lastFloorCache = { x: safeP.x, z: safeP.z, y: useY };
   updateFloorBar(safeP.x, useY, safeP.z);
   yaw = LOOK[r.look] ?? 0; pitch = -0.04;
@@ -5257,8 +5260,8 @@ function seamGroundNear(x, z, refFootY) {
 }
 
 // ---------- ระบบกันชน 8-Direction + 3-Ray Parallel Capsule Sweep × 3 ระดับความสูง + Wall Sliding + Sub-steps ----------
-const PLAYER_RADIUS = 0.35;                  // รัศมีตัวละคร 0.35 ม. (กันทะลุกำแพง/กระจกและยังผ่านช่องประตู 1.0-2.4 ม. ได้สบาย)
-const COLLISION_HEIGHTS = [0.35, 0.90, 1.45]; // 3 ระดับความสูง (ล่าง/เอว/อก — พ้นขั้นบันได แต่จับขอบระเบียง โต๊ะ ผนัง กระจกครบ)
+const PLAYER_RADIUS = 0.35 * PLAYER_SCALE;   // รัศมีตัวละคร 0.315 ม. (ตัวละครเล็กลง 10%: กันทะลุกำแพง/กระจกและผ่านช่องประตูแคบได้สบายขึ้น)
+const COLLISION_HEIGHTS = [0.35, 0.90, 1.45].map(h => +(h * PLAYER_SCALE).toFixed(3)); // [0.315, 0.81, 1.305] // 3 ระดับความสูง (ล่าง/เอว/อก — พ้นขั้นบันได แต่จับขอบระเบียง โต๊ะ ผนัง กระจกครบ)
 const MAX_SUBSTEP = 0.14;                    // ระยะก้าวย่อยไม่เกิน 0.14 ม. ป้องกันวิ่งเร็ว (Shift) หรือเฟรมตกแล้วทะลุผนังบาง
 const CAPSULE_DIRS = Array.from({ length: 8 }, (_, i) => {
   const a = (i * Math.PI) / 4;
@@ -5459,7 +5462,7 @@ $('floorBar').addEventListener('click', (e) => {
   const gy = groundAt(tx, tz, fyEst + 1.8, true);
   const useY = Math.abs(gy - fyEst) < 2.2 ? gy : fyEst;
   const safeP = findFreeSpawn(tx, tz, useY);
-  camera.position.set(safeP.x, useY + 1.6, safeP.z);
+  camera.position.set(safeP.x, useY + EYE_H, safeP.z);
   lastFloorCache = { x: safeP.x, z: safeP.z, y: useY };
   mascotGround = null;
   updateFloorBar(safeP.x, useY, safeP.z);
@@ -5516,13 +5519,13 @@ function updateWalk(dt) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const moveX = (fx * f * hk + rx * s) * sp;
   const moveZ = (fz * f * hk + rz * s) * sp;
-  let footY = camera.position.y - 1.6;
+  let footY = camera.position.y - EYE_H;
 
   // ขณะโดยสารลิฟต์กำลังเคลื่อนที่ข้ามชั้น (อาคาร 1 หรือ อาคาร อบจ.): ล็อกในห้องโดยสารและข้าม groundAt/เพดานชั่วคราว
   if (!flyMode && b1Elev.built && b1Elev.state === 'moving' && b1Elev.riderInside) {
     camera.position.x = Math.max(-69.38, Math.min(-67.92, camera.position.x + moveX * 0.35));
     camera.position.z = Math.max(87.25, Math.min(88.80, camera.position.z + moveZ * 0.35));
-    camera.position.y = b1Elev.cabinY + 1.6;
+    camera.position.y = b1Elev.cabinY + EYE_H;
     fallVel = 0; isGrounded = true; coyoteT = 0.12;
     lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b1Elev.cabinY };
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -5531,7 +5534,7 @@ function updateWalk(dt) {
   if (!flyMode && b2Elev.built && b2Elev.state === 'moving' && b2Elev.riderInside) {
     camera.position.x = Math.max(-49.45, Math.min(-46.10, camera.position.x + moveX * 0.35));
     camera.position.z = Math.max(-149.45, Math.min(-147.60, camera.position.z + moveZ * 0.35));
-    camera.position.y = b2Elev.cabinY + 1.6;
+    camera.position.y = b2Elev.cabinY + EYE_H;
     fallVel = 0; isGrounded = true; coyoteT = 0.12;
     lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -5580,7 +5583,7 @@ function updateWalk(dt) {
       }
     }
     const targetY = lastFloorCache.y;
-    const curFootY = camera.position.y - 1.6;
+    const curFootY = camera.position.y - EYE_H;
 
     if (!isGrounded || fallVel > 0 || curFootY - targetY > 0.85) {
       isGrounded = false;
@@ -5605,12 +5608,12 @@ function updateWalk(dt) {
         isGrounded = true;
         coyoteT = 0.12;
       }
-      camera.position.y = nextFootY + 1.6;
+      camera.position.y = nextFootY + EYE_H;
     } else {
       isGrounded = true;
       coyoteT = 0.12;
       fallVel = 0;
-      camera.position.y += (targetY + 1.6 - camera.position.y) * Math.min(1, dt * 16);
+      camera.position.y += (targetY + EYE_H - camera.position.y) * Math.min(1, dt * 16);
     }
   }
 
@@ -5618,7 +5621,7 @@ function updateWalk(dt) {
   const now = performance.now();
   if (now - lastRoomCheck > 300) {
     lastRoomCheck = now;
-    updateFloorBar(camera.position.x, camera.position.y - 1.6, camera.position.z);
+    updateFloorBar(camera.position.x, camera.position.y - EYE_H, camera.position.z);
     const rm = roomAt(camera.position.x, camera.position.y - 0.8, camera.position.z);
     if (rm !== currentWalkRoom) {
       currentWalkRoom = rm;
@@ -5905,7 +5908,7 @@ $('mWalk').addEventListener('click', () => {
     fallVel = 0; isGrounded = true; coyoteT = 0.12;
     const gy = groundAt(camera.position.x, camera.position.z, camera.position.y);
     const safeP = findFreeSpawn(camera.position.x, camera.position.z, gy);
-    camera.position.set(safeP.x, gy + 1.6, safeP.z);
+    camera.position.set(safeP.x, gy + EYE_H, safeP.z);
     lastFloorCache = { x: safeP.x, z: safeP.z, y: gy };
     pitch = 0; collide = true; setWhere('');
   } else enterWalk();
@@ -5927,7 +5930,7 @@ function dropAt(px, py, isFly) {
   const gy = groundAt(p.x, p.z, p.y + 1.2);
   const safeP = isFly ? { x: p.x, z: p.z } : findFreeSpawn(p.x, p.z, gy);
   lastFloorCache = { x: safeP.x, z: safeP.z, y: gy };
-  const to = new THREE.Vector3(safeP.x, gy + (isFly ? 15 : 1.6), safeP.z);
+  const to = new THREE.Vector3(safeP.x, gy + (isFly ? 15 : EYE_H), safeP.z);
   dive = { from, to, t: 0 };
   toast(isFly ? '✈️ เริ่มบินจากตรงนี้' : '🚶 เริ่มเดินจากตรงนี้', 1500);
 }
@@ -5962,7 +5965,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 for (const el of [$('walkpad'), $('toolbar'), $('menuBtn'), canvas]) el.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- มาสคอต (เสื้อกีฬาชมพู-ฟ้า + หมวก) ----------
-const mascot = new THREE.Group(); mascot.visible = false; scene.add(mascot);
+const mascot = new THREE.Group(); mascot.visible = false; mascot.scale.setScalar(PLAYER_SCALE); scene.add(mascot); // ตัวละครเล็กลง 10% คงสัดส่วนหมวก เสื้อ แขน ขา หัว
 const MJ = {};
 const MP = new THREE.Group(); MP.position.y = 0.9; mascot.add(MP);
 const MB = new THREE.Group(); MB.position.y = -0.9; MP.add(MB);
@@ -6023,7 +6026,7 @@ function updateMascot(eye, dt, t) {
     MJ.armL.rotation.z = -0.18; MJ.armR.rotation.z = 0.18; mascotPrev = null;
   }
   // ยึดระดับเท้ามาสคอตให้ตรงกับพื้นจริง/ขั้นบันได (ไม่ลอยหรือจม) + ท่ากระโดดตอนลอยตัว
-  const g = eye.y - 1.6;
+  const g = eye.y - EYE_H;
   mascot.position.set(eye.x, g, eye.z); mascot.rotation.y = yaw;
   const v = mascotPrev ? Math.hypot(eye.x - mascotPrev.x, eye.z - mascotPrev.z) / Math.max(dt, 1e-3) : 0;
   mascotPrev = eye.clone();
@@ -6055,7 +6058,7 @@ function flyMascot(eye, dt, t) {
   mascotPrev = eye.clone();
   flyK += (Math.min(1, v / 6) - flyK) * Math.min(1, dt * 3);
   const hover = 1 - flyK;
-  mascot.position.set(eye.x, eye.y - 1.35 + Math.sin(t * 1.8) * 0.07 * hover, eye.z);
+  mascot.position.set(eye.x, eye.y - 1.35 * PLAYER_SCALE + Math.sin(t * 1.8) * 0.07 * hover, eye.z);
   mascot.rotation.y = yaw;
   MP.rotation.x = Math.max(-1.75, Math.min(0, -flyK * (1.4 - pitch * 0.8)));
   MJ.head.rotation.x = flyK * 0.85; MJ.head.rotation.z = 0;
