@@ -553,7 +553,7 @@ window.MAP_DATA = {
       plan: "ฝ่ายอำนวยการและธุรการ", equip: "โต๊ะผู้บริหาร ชุดรับแขก ตู้ถ้วยรางวัล เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ห้องช่อกุหลาบ", x: -31.7, z: 94.8, cx: -34.7, cz: 86.2, look: "S", w: 18.6, d: 13.0,
       plan: "ห้องรับรองและประชุมช่อกุหลาบ (CHOKULARB ROOM)", equip: "ฉากหลังทูโทนสีม่วงและป้ายชื่อโรงเรียน พรมแดงลายไทย แท่นพระบรมฉายาลักษณ์ ชุดเก้าอี้ไม้สัก VIP โต๊ะกลางดอกไม้ โคมไฟระย้าคริสตัล โปรเจกเตอร์ โต๊ะพิธีคลุมผ้าสีฟ้า-ชมพู ลำโพง และเครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "ห้องวิชาการ", x: -7.4, z: 95.5, cx: 3.8, cz: 86.2, look: "S", w: 29.3, d: 13.0,
+    { b: 1, f: 1, n: "ห้องวิชาการ", x: -8.1, z: 96.7, cx: 3.8, cz: 86.2, look: "S", w: 29.3, d: 13.0,
       plan: "กลุ่มบริหารวิชาการ (ACADEMIC AFFAIRS DEPARTMENT)", equip: "โต๊ะครู-เจ้าหน้าที่ ตู้เก็บเอกสารวิชาการ เครื่องพิมพ์" },
     { b: 1, f: 1, n: "ห้องพยาบาล", x: 17, z: 96, cx: 17, cz: 86, look: "S", w: 20, d: 14,
       plan: "งานอนามัยโรงเรียน", equip: "เตียงพยาบาล ตู้ยาเวชภัณฑ์ โต๊ะครูเวร เครื่องปรับอากาศ" },
@@ -4626,7 +4626,10 @@ function buildBuilding1Entrance() {
 const academicFacadeGroup = new THREE.Group();
 academicFacadeGroup.name = 'AcademicAffairsFacade';
 scene.add(academicFacadeGroup);
-const ACAD_OLD_DOOR_INST = { DOOR_interiors_b1_i438: [19], DOOR_interiors_b1_i527: [19, 20, 21], DOOR_interiors_b1_i45: [27, 28, 29, 30, 31, 32, 33, 34, 35] };
+const ACAD_OLD_DOOR_INST = { DOOR_interiors_b1_i438: [19], DOOR_interiors_b1_i527: [19, 20, 21], DOOR_interiors_b1_i45: [27, 28, 29, 30, 31, 32, 33, 34, 35],
+  // ผนังโครงสร้างเดิมหลังหน้าต่างหน้าห้องวิชาการ (ทึบ/ช่องโชว์ถ้วยรางวัลเดิม) ซ่อนออกให้มองผ่านม่านเข้าไปเห็นภายในห้อง — ผิวผนังไม้ด้านหน้าและผนังในห้องรับหน้าที่กันชนแทน
+  WALL_structure_i440: [7, 9, 16, 17],
+  FURN_interiors_b1_i20: [62, 64], FURN_interiors_b1_i776: [10, 11], FURN_interiors_b1_i4180: [2, 3], FURN_interiors_b1_i4181: [2, 3], FURN_interiors_b1_i4182: [2, 3] };
 function buildAcademicFacade() {
   if (academicFacadeGroup.children.length) return;
   // ซ่อนบานประตูเทาเดิมหน้าห้องวิชาการ (ซ้อนอยู่หลังประตูบานเลื่อนใหม่)
@@ -4637,6 +4640,19 @@ function buildAcademicFacade() {
       if (!ids) return;
       for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
       o.instanceMatrix.needsUpdate = true;
+    });
+    // ตัดชิ้นส่วนเฟอร์นิเจอร์รวมชิ้นเดิม (ถ้วยรางวัล/ของโชว์ในช่องผนังเดิม FURN_interiors_b1_m83, m111 ฯลฯ) ที่โผล่หลังหน้าต่างผ้าม่านหน้าห้องวิชาการ
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !/^FURN_interiors_b1_/.test(o.name) || !o.geometry.index) return;
+      const pos = o.geometry.attributes.position, idx = o.geometry.index.array; let cut = 0;
+      for (let t = 0; t < idx.length; t += 3) {
+        vA.fromBufferAttribute(pos, idx[t]).applyMatrix4(o.matrixWorld); vB.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(o.matrixWorld); vC.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(o.matrixWorld);
+        const cx = (vA.x + vB.x + vC.x) / 3, cy = (vA.y + vB.y + vC.y) / 3, cz = (vA.z + vB.z + vC.z) / 3;
+        if (cx > -22.0 && cx < 7.3 && cz > 88.6 && cz < 90.3 && cy > 1.9 && cy < 6.9) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; cut++; }
+      }
+      if (cut) o.geometry.index.needsUpdate = true;
     });
   }
   const aLoader = new GLTFLoader();
@@ -4680,14 +4696,15 @@ function buildAcademicFacade() {
 
 // ---------- ภายในห้องกลุ่มบริหารวิชาการ อาคารเฉลิมพระเกียรติ ชั้น 1 (model/academic_interior.glb) ----------
 // ห้องจริง X[-22.00..6.90] Z[90.24..103.15] พื้น y=0.93 ฝ้าหลุม 2 ระดับ y=4.45/4.80 (อ้างอิง 50 รูปใน photo/ห้องวิชาการ)
-// ทางเดินหลัก: แนว Z≈96.7 (ระหว่างแถวโต๊ะคู่) และแนว X≈5.4 (ตู้ไม้ผนังตะวันออก) เชื่อมประตูบานเลื่อน X≈3.6
+// ผังสลับซ้าย-ขวาแล้ว: โซนรับแขก/กระดานเขียวฝั่งตะวันออก (ใกล้ประตู) โต๊ะประชุมกลาง โต๊ะทำงาน 2 บล็อกฝั่งตะวันตก ตู้กระจกแฟ้มมุมตะวันตก
+// ทางเดิน: ประตู X≈3.6 -> ทางเดินหน้า Z≈92.2 -> แนว X≈-3.9 -> ทางเดินหลัก Z≈96.7 ; เคาน์เตอร์+ทีวีแขวนยังอยู่หลังช่องบริการ X[-3.8..-0.8]
 const academicInteriorGroup = new THREE.Group();
 academicInteriorGroup.name = 'AcademicAffairsInterior';
 scene.add(academicInteriorGroup);
 function buildAcademicInterior() {
   if (academicInteriorGroup.children.length) return;
   const iLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resI) => iLoader.load('model/academic_interior.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resI) => iLoader.load('model/academic_interior.glb?v=2', (gltf) => {
     const room = gltf.scene;
     room.name = 'AcademicInterior_SculptedGLB';
     room.traverse(o => {
@@ -4725,7 +4742,7 @@ function buildAcademicInterior() {
     resI();
   })));
   // แสงสว่างภายในห้อง: ใต้โคมแชนเดอเลียร์ 3 ดวง + ดาวน์ไลท์โซนเคาน์เตอร์ / ตู้เอกสาร
-  for (const [lx, ly, lz, di, ni] of [[-16.5, 3.9, 96.7, 2.2, 3.6], [-6.5, 3.9, 96.7, 2.2, 3.6], [2.0, 3.9, 96.7, 2.2, 3.6], [-2.3, 4.1, 91.6, 1.2, 2.2], [3.4, 4.1, 101.6, 1.2, 2.2]]) {
+  for (const [lx, ly, lz, di, ni] of [[-16.5, 3.9, 96.7, 2.2, 3.6], [-6.5, 3.9, 96.7, 2.2, 3.6], [2.0, 3.9, 96.7, 2.2, 3.6], [-2.3, 4.1, 91.6, 1.2, 2.2], [-18.5, 4.1, 101.6, 1.2, 2.2]]) {
     const pl = new THREE.PointLight(0xfff1d8, di, 13, 1.5);
     pl.position.set(lx, ly, lz);
     pl.userData.dayIntensity = di;
@@ -5369,7 +5386,7 @@ const EXTRA_ROOM_DOORS = {
 };
 // จุดเดินต่อภายในห้อง (หลบโต๊ะทำงาน) ปลายทางคือกลางห้อง
 const EXTRA_ROOM_VIA = {
-  '1:1:ห้องวิชาการ': [[3.58, 91.90], [5.30, 92.20], [5.30, 96.70], [-3.20, 96.70]]
+  '1:1:ห้องวิชาการ': [[3.58, 91.90], [3.20, 92.18], [-3.90, 92.18], [-3.90, 96.70], [-8.10, 96.70]]   // ผังสลับซ้าย-ขวา: รับแขกฝั่งประตู โต๊ะทำงานฝั่งตะวันตก
 };
 function roomDoorPoint(r) {
   const ex = r && EXTRA_ROOM_DOORS[`${r.b}:${r.f}:${r.n}`];
