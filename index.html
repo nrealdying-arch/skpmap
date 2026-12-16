@@ -322,10 +322,10 @@
 </div>
 <div id="where" title="แตะเพื่อดูรายละเอียดห้องนี้"></div>
 <div id="floorBar" title="เปลี่ยนชั้นอาคาร (ลิฟต์)"></div>
-<button id="elevCallBtn" type="button"><span>🛗 เรียกลิฟต์ (อาคารเฉลิมพระเกียรติ)</span><span class="kbd">E</span></button>
+<button id="elevCallBtn" type="button"><span id="elevCallText">🛗 เรียกลิฟต์ (อาคารเฉลิมพระเกียรติ)</span><span class="kbd">E</span></button>
 <div id="elevStatus"></div>
-<div id="elevPanel" aria-label="แผงควบคุมลิฟต์อาคารเฉลิมพระเกียรติ">
-  <div class="ep-hdr"><span>🛗 ลิฟต์ อาคาร 1</span><span id="elevDoorState" style="font-size:11px;color:#93c5fd">พร้อมใช้งาน</span></div>
+<div id="elevPanel" aria-label="แผงควบคุมลิฟต์โดยสาร">
+  <div class="ep-hdr"><span id="elevPanelTitle">🛗 ลิฟต์ อาคาร 1</span><span id="elevDoorState" style="font-size:11px;color:#93c5fd">พร้อมใช้งาน</span></div>
   <div class="ep-led"><span id="elevLedFloor">ชั้น 1</span><span id="elevLedDir">●</span></div>
   <div class="ep-grid">
     <button class="ep-fl f5" data-ef="5">ชั้น 5</button>
@@ -351,7 +351,7 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=13",
+      "model/structure.glb?v=14",
       "model/exterior.glb?v=11",
       "model/interiors_b1.glb?v=11",
       "model/interiors_b2.glb?v=6",
@@ -1086,10 +1086,14 @@ function raycastObstacles(ox, oy, oz, dx, dz, maxDist) {
       }
     }
   }
-  // 3) ตรวจชนประตูลิฟต์แบบไดนามิก (อาคารเฉลิมพระเกียรติ ชั้น 1-5: ปิด = กันชน, เปิด = เดินเข้าห้องโดยสารได้)
+  // 3) ตรวจชนประตูลิฟต์แบบไดนามิก (อาคาร 1 & อาคาร อบจ. ชั้น 1-5: ปิด = กันชน, เปิด = เดินเข้าห้องโดยสารได้)
   if (typeof raycastB1ElevDoors === 'function') {
     const eh = raycastB1ElevDoors(ox, oy, oz, dx, dz, bestT);
     if (eh && eh.dist < bestT) { bestT = eh.dist; bestNx = eh.nx; bestNz = eh.nz; }
+  }
+  if (typeof raycastB2ElevDoors === 'function') {
+    const eh2 = raycastB2ElevDoors(ox, oy, oz, dx, dz, bestT);
+    if (eh2 && eh2.dist < bestT) { bestT = eh2.dist; bestNx = eh2.nx; bestNz = eh2.nz; }
   }
   if (bestT < maxDist) {
     _hitOut.dist = bestT; _hitOut.nx = bestNx; _hitOut.nz = bestNz;
@@ -1243,9 +1247,11 @@ async function loadRobloxModels() {
       buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
+      buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
     }
     model.updateMatrixWorld(true);
     b1ElevGroup.updateMatrixWorld(true);
+    b2ElevGroup.updateMatrixWorld(true);
     buildObstacleIndex();
     for (const [b, r] of RT) r.top = modelTop(b);
   };
@@ -3448,21 +3454,505 @@ function updateBuilding1Elevator(dt) {
       fl.callLamp.emissiveIntensity = callingThis ? 1.4 : 0.45;
     }
   }
+}
 
-  // 3) อัปเดตปุ่มลอย, แผงเลือกชั้น 1-5 และแถบสถานะ (แสดงเฉพาะโหมดเดินเท่านั้น!)
+// ==============================================================================
+// ลิฟต์แก้วภายนอก อาคาร อบจ. (อาคาร 2 ครบทั้ง 5 ชั้น — โหลด model/elevator_b2.glb)
+// วางตรงฐานปล่องลิฟต์เดิม X[-50.00..-44.55], Z[-151.74..-145.30] (ไม่ล้ำถนน!)
+// เปิดเข้าจากโถงทางเดินภายในอาคาร อบจ. ทางทิศตะวันตก (-X) ครบทั้ง 5 ชั้น เฉพาะโหมดเดินเท่านั้น!
+// ==============================================================================
+const b2ElevGroup = new THREE.Group();
+b2ElevGroup.name = 'Building2GlassElevatorSystem';
+scene.add(b2ElevGroup);
+
+const B2_ELEV_FLOORS = [
+  { f: 1, y: 0.652, doorX: -50.22, cz: -148.52, w: 2.10, h: 2.34, openAmt: 0, leftLeaf: null, rightLeaf: null, callLamp: null },
+  { f: 2, y: 7.857, doorX: -50.00, cz: -148.52, w: 2.40, h: 2.60, openAmt: 0, leftLeaf: null, rightLeaf: null, callLamp: null },
+  { f: 3, y: 12.544, doorX: -50.00, cz: -148.52, w: 2.40, h: 2.60, openAmt: 0, leftLeaf: null, rightLeaf: null, callLamp: null },
+  { f: 4, y: 16.999, doorX: -50.00, cz: -148.52, w: 2.40, h: 2.60, openAmt: 0, leftLeaf: null, rightLeaf: null, callLamp: null },
+  { f: 5, y: 21.632, doorX: -50.00, cz: -148.52, w: 2.40, h: 2.60, openAmt: 0, leftLeaf: null, rightLeaf: null, callLamp: null }
+];
+
+const b2ElevInteractMeshes = [];
+const _b2DoorHit = { dist: Infinity, nx: 0, nz: 0 };
+
+const b2Elev = {
+  built: false,
+  callLabel: '🛗 เรียกลิฟต์แก้ว (อาคาร อบจ.)',
+  panelTitle: '🛗 ลิฟต์แก้ว อาคาร อบจ.',
+  bldName: 'อาคาร อบจ.',
+  floors: B2_ELEV_FLOORS,
+  cabinObj: null,
+  cabinLight: null,
+  ledCtx: null,
+  ledTex: null,
+  copButtons: {},
+  currentFloor: 1,
+  targetFloor: 1,
+  displayFloor: 1,
+  cabinY: 0.652,
+  startY: 0.652,
+  endY: 0.652,
+  moveT: 0,
+  moveDur: 1.4,
+  state: 'idle',
+  pendingFloor: null,
+  riderInside: false,
+  insideCabin: false,
+  nearFloor: null,
+  nearDist: Infinity,
+  lastLedKey: '',
+
+  getFloor(f) { return this.floors[f - 1] || this.floors[0]; },
+
+  updateLedDisplay(floorNum, dirSym = '●') {
+    const key = `${floorNum}_${dirSym}`;
+    if (key === this.lastLedKey) return;
+    this.lastLedKey = key;
+    if (this.ledCtx) {
+      const c = this.ledCtx;
+      c.fillStyle = '#090f18';
+      c.fillRect(0, 0, 256, 96);
+      c.strokeStyle = '#34d399';
+      c.lineWidth = 4;
+      c.strokeRect(4, 4, 248, 88);
+      c.fillStyle = dirSym === '●' ? '#34d399' : '#fbbf24';
+      c.font = 'bold 46px Consolas, monospace';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(`${dirSym}  F${floorNum}`, 128, 50);
+      this.ledTex.needsUpdate = true;
+    }
+    for (const [fKey, mat] of Object.entries(this.copButtons)) {
+      const fn = +fKey;
+      const isCur = fn === floorNum && this.state !== 'moving';
+      const isTgt = fn === this.targetFloor && this.state === 'moving';
+      mat.emissive.setHex(isTgt ? 0xf59e0b : isCur ? 0x34d399 : 0x1e293b);
+      mat.emissiveIntensity = isTgt ? 1.5 : isCur ? 1.2 : 0.2;
+    }
+  },
+
+  callToFloor(f) {
+    if (!isElevWalkMode() || !this.built) return;
+    const fl = this.getFloor(f);
+    if (!fl) return;
+    if (this.state === 'moving') { this.pendingFloor = f; return; }
+    if (this.currentFloor === f) {
+      this.targetFloor = f; this.pendingFloor = null;
+      if (this.state === 'idle' || this.state === 'closing') this.state = 'opening';
+      return;
+    }
+    this.targetFloor = f; this.pendingFloor = f; this.riderInside = false;
+    const curFl = this.getFloor(this.currentFloor);
+    if (curFl.openAmt > 0.02) this.state = 'closing';
+    else this._beginMove(f, false);
+  },
+
+  selectFloor(f) {
+    if (!isElevWalkMode() || !this.built || this.state === 'moving') return;
+    const fl = this.getFloor(f);
+    if (!fl) return;
+    if (f === this.currentFloor) {
+      if (this.state !== 'open') this.state = 'opening';
+      return;
+    }
+    if (!this.insideCabin) {
+      const curFl = this.getFloor(this.currentFloor);
+      if (curFl.openAmt > 0.5 && this.nearDist < 2.8) {
+        camera.position.set(-48.10, curFl.y + 1.6, -148.52);
+        lastFloorCache = { x: camera.position.x, z: camera.position.z, y: curFl.y };
+        this.insideCabin = true;
+      } else {
+        toast('🛗 กรุณาเดินเข้าไปในลิฟต์แก้วก่อนกดเลือกชั้น', 1800);
+        return;
+      }
+    }
+    this.targetFloor = f; this.pendingFloor = f; this.riderInside = true;
+    this.state = 'closing';
+  },
+
+  openDoor() { if (isElevWalkMode() && this.built && this.state !== 'moving') { this.pendingFloor = null; this.state = 'opening'; } },
+  closeDoor() { if (isElevWalkMode() && this.built && this.state !== 'moving') { this.pendingFloor = null; this.state = 'closing'; } },
+
+  callOrToggle() {
+    if (!isElevWalkMode() || !this.built) return;
+    if (this.insideCabin) {
+      if (this.state === 'open' || this.state === 'opening') this.closeDoor();
+      else if (this.state !== 'moving') this.openDoor();
+      return;
+    }
+    if (this.nearFloor) this.callToFloor(this.nearFloor.f);
+  },
+
+  handleMeshClick(obj) {
+    if (!isElevWalkMode() || !this.built) return;
+    if (obj.userData.elevCopFloor) { this.selectFloor(obj.userData.elevCopFloor); return; }
+    const f = obj.userData.elevFloor || this.nearFloor?.f || this.currentFloor;
+    this.callToFloor(f);
+  },
+
+  _beginMove(destF, carryRider) {
+    const destFl = this.getFloor(destF);
+    this.targetFloor = destF;
+    this.startY = this.cabinY;
+    this.endY = destFl.y;
+    const distY = Math.abs(this.endY - this.startY);
+    this.moveDur = Math.max(1.35, Math.min(4.4, distY / 4.4));
+    this.moveT = 0;
+    this.riderInside = !!carryRider;
+    this.state = 'moving';
+    if (this.riderInside) {
+      camera.position.x = Math.max(-49.45, Math.min(-46.10, camera.position.x));
+      camera.position.z = Math.max(-149.45, Math.min(-147.60, camera.position.z));
+      fallVel = 0; isGrounded = true;
+    }
+  }
+};
+
+function raycastB2ElevDoors(ox, oy, oz, dx, dz, maxDist) {
+  if (!b2Elev.built) return null;
+  const ex = ox + dx * maxDist, ez = oz + dz * maxDist;
+  if (Math.max(ox, ex) < -50.6 || Math.min(ox, ex) > -49.7 || Math.max(oz, ez) < -150.2 || Math.min(oz, ez) > -146.9) return null;
+
+  let bestT = maxDist, bestNx = 0, bestNz = 0;
+  for (let i = 0; i < b2Elev.floors.length; i++) {
+    const fl = b2Elev.floors[i];
+    if (oy < fl.y - 0.05 || oy > fl.y + fl.h + 0.05) continue;
+    const isPassable = (fl.openAmt >= 0.72) && (b2Elev.currentFloor === fl.f) && (b2Elev.state !== 'moving');
+    if (isPassable) continue;
+    const x0 = fl.doorX - 0.12, x1 = fl.doorX + 0.12;
+    const z0 = fl.cz - fl.w * 0.52, z1 = fl.cz + fl.w * 0.52;
+    let tMin = -Infinity, tMax = bestT, axis = 0, sign = 0;
+    if (Math.abs(dx) < 1e-7) { if (ox < x0 || ox > x1) continue; }
+    else {
+      let t1 = (x0 - ox) / dx, t2 = (x1 - ox) / dx, sg = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sg = 1; }
+      if (t1 > tMin) { tMin = t1; axis = 1; sign = sg; }
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) continue;
+    }
+    if (Math.abs(dz) < 1e-7) { if (oz < z0 || oz > z1) continue; }
+    else {
+      let t1 = (z0 - oz) / dz, t2 = (z1 - oz) / dz, sg = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sg = 1; }
+      if (t1 > tMin) { tMin = t1; axis = 2; sign = sg; }
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) continue;
+    }
+    if (tMax < 0 || tMin > bestT) continue;
+    let tHit = tMin;
+    if (tHit < 0) {
+      tHit = 0;
+      const penX = Math.min(ox - x0, x1 - ox), penZ = Math.min(oz - z0, z1 - oz);
+      if (penX < penZ) { axis = 1; sign = ox < (x0 + x1) * 0.5 ? -1 : 1; }
+      else { axis = 2; sign = oz < (z0 + z1) * 0.5 ? -1 : 1; }
+    }
+    if (tHit < bestT) {
+      bestT = tHit;
+      bestNx = axis === 1 ? sign : 0;
+      bestNz = axis === 2 ? sign : 0;
+    }
+  }
+  if (bestT < maxDist) {
+    _b2DoorHit.dist = bestT; _b2DoorHit.nx = bestNx; _b2DoorHit.nz = bestNz;
+    return _b2DoorHit;
+  }
+  return null;
+}
+
+function buildBuilding2Elevator() {
+  if (b2Elev.built) return;
+  b2Elev.built = true;
+  b2ElevGroup.clear();
+  b2ElevInteractMeshes.length = 0;
+
+  // 1) จอ LED แสดงเลขชั้น (สีเขียว-เหลือง คมชัดทั้งด้านนอกประตูและในกระเช้าแก้ว)
+  const ledCan = document.createElement('canvas');
+  ledCan.width = 256; ledCan.height = 96;
+  b2Elev.ledCtx = ledCan.getContext('2d');
+  b2Elev.ledTex = new THREE.CanvasTexture(ledCan);
+  b2Elev.ledTex.colorSpace = THREE.SRGBColorSpace;
+  const ledMat = new THREE.MeshBasicMaterial({ map: b2Elev.ledTex });
+
+  // 2) ประตูลิฟต์บานเลื่อนคู่สีเงิน-เทาเมทัลลิก + ป้าย LED + ปุ่มกดเรียกลิฟต์ ครบทั้ง 5 ชั้นในโถงอาคาร อบจ.
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x8d97a4, metalness: 0.52, roughness: 0.30 });
+  const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0x7cb8a8, metalness: 0.15, roughness: 0.08, transparent: true, opacity: 0.35, depthWrite: false });
+  const doorEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd5dce4, metalness: 0.65, roughness: 0.24 });
+  const callBoxMat = new THREE.MeshStandardMaterial({ color: 0x262e3a, metalness: 0.50, roughness: 0.36 });
+  const callBtnBaseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x34d399, emissiveIntensity: 0.5, roughness: 0.28 });
+
+  for (const fl of b2Elev.floors) {
+    const leafW = fl.w * 0.5 - 0.01;
+    const leafGeo = new THREE.BoxGeometry(0.08, fl.h - 0.02, leafW);
+    const leftLeaf = new THREE.Mesh(leafGeo, doorMat);
+    const rightLeaf = new THREE.Mesh(leafGeo, doorMat);
+    // ช่องกระจกแนวยาวตรงกลางบานประตู (มองเห็นกระเช้าลิฟต์แก้วทะลุเข้าไปด้านใน!)
+    const winGeo = new THREE.BoxGeometry(0.09, fl.h * 0.55, leafW * 0.42);
+    const lWin = new THREE.Mesh(winGeo, doorGlassMat); lWin.position.y = 0.18; leftLeaf.add(lWin);
+    const rWin = new THREE.Mesh(winGeo, doorGlassMat); rWin.position.y = 0.18; rightLeaf.add(rWin);
+    const seamGeo = new THREE.BoxGeometry(0.095, fl.h - 0.02, 0.026);
+    const lSeam = new THREE.Mesh(seamGeo, doorEdgeMat); lSeam.position.z = leafW * 0.5 - 0.013; leftLeaf.add(lSeam);
+    const rSeam = new THREE.Mesh(seamGeo, doorEdgeMat); rSeam.position.z = -leafW * 0.5 + 0.013; rightLeaf.add(rSeam);
+
+    leftLeaf.position.set(fl.doorX, fl.y + fl.h * 0.5, fl.cz - leafW * 0.5 - 0.005);
+    rightLeaf.position.set(fl.doorX, fl.y + fl.h * 0.5, fl.cz + leafW * 0.5 + 0.005);
+    leftLeaf.userData = { role: 'elevDoor', elevFloor: fl.f };
+    rightLeaf.userData = { role: 'elevDoor', elevFloor: fl.f };
+    b2ElevGroup.add(leftLeaf, rightLeaf);
+    b2ElevInteractMeshes.push(leftLeaf, rightLeaf);
+    fl.leftLeaf = leftLeaf;
+    fl.rightLeaf = rightLeaf;
+    fl.baseLeftZ = leftLeaf.position.z;
+    fl.baseRightZ = rightLeaf.position.z;
+
+    // จอ LED แสดงเลขชั้นเหนือวงกบลิฟต์ (หันเข้าโถงทางเดินทิศตะวันตก -X)
+    const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.25), ledMat);
+    ledFace.position.set(fl.doorX - 0.16, fl.y + fl.h + 0.22, fl.cz);
+    ledFace.rotation.y = -Math.PI * 0.5;
+    b2ElevGroup.add(ledFace);
+
+    // ปุ่มเรียกลิฟต์เรืองแสงติดผนังด้านขวาหน้าประตู (หันเข้าโถงทางเดิน -X)
+    const callBox = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.18), callBoxMat);
+    callBox.position.set(fl.doorX - 0.14, fl.y + 1.32, fl.cz + fl.w * 0.5 + 0.32);
+    callBox.userData = { role: 'elevCall', elevFloor: fl.f };
+    const callLampMat = callBtnBaseMat.clone();
+    const callLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 14), callLampMat);
+    callLamp.rotation.z = Math.PI * 0.5;
+    callLamp.position.set(-0.028, 0.04, 0);
+    callLamp.userData = { role: 'elevCall', elevFloor: fl.f };
+    callBox.add(callLamp);
+    b2ElevGroup.add(callBox);
+    b2ElevInteractMeshes.push(callBox, callLamp);
+    fl.callLamp = callLampMat;
+  }
+
+  // 3) โหลดโมเดล 3 มิติลิฟต์แก้วภายนอก + กระเช้าลิฟต์แก้ว (model/elevator_b2.glb)
+  const anchor = new THREE.Group();
+  anchor.name = 'B2GlassElevatorAnchor';
+  anchor.position.set(-50.00, 0.00, -148.52);
+  b2ElevGroup.add(anchor);
+
+  const glbLoader = new GLTFLoader();
+  glbLoader.load('model/elevator_b2.glb?v=1', (gltf) => {
+    const sc = gltf.scene;
+    let cabinRoot = null;
+    sc.traverse(o => {
+      if (o.name === 'CABIN_B2_GlassCar') cabinRoot = o;
+      if (!o.isMesh) return;
+      const nm = o.name || '';
+      const isGlass = /Glass/i.test(nm);
+      const isSign  = /PAOSign/i.test(nm);
+      const isWalk  = /^WALK_FLOOR_/i.test(nm);
+      const isCabin = /CABIN_B2_/i.test(nm);
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (isGlass) {
+          m.transparent = true;
+          m.opacity = isCabin ? 0.18 : 0.28;
+          m.depthWrite = false;
+          m.roughness = 0.06;
+          m.metalness = 0.14;
+        } else if (isSign) {
+          m.transparent = true;
+          m.alphaTest = 0.08;
+          m.depthWrite = false;
+        }
+      }
+      if (isWalk) {
+        o.userData.role = 'walk';
+        walkableMeshes.push(o);
+      } else if (!isCabin && !isSign && !/GuideRails/i.test(nm)) {
+        // โครงเหล็ก กระจกภายนอก แนวผนังเชื่อมต่อ และขอบกันชนเหลือง-ดำ เป็นวัตถุกันชนจริง!
+        o.userData.role = 'wall';
+        wallMeshes.push(o);
+        obstacleMeshes.push(o);
+      }
+    });
+    anchor.add(sc);
+
+    if (cabinRoot) {
+      b2Elev.cabinObj = cabinRoot;
+      cabinRoot.position.y = b2Elev.cabinY;
+
+      // ติดตั้งแผงปุ่มกด 3 มิติ (COP 1-5) + จอ LED + ไฟเพดาน PointLight ภายในกระเช้าลิฟต์แก้ว
+      const copLed = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.11), ledMat);
+      copLed.position.set(0.30, 1.74, 1.28);
+      copLed.rotation.y = Math.PI;
+      cabinRoot.add(copLed);
+      for (let f = 1; f <= 5; f++) {
+        const bMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.25 });
+        const bMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.025, 14), bMat);
+        bMesh.rotation.x = Math.PI * 0.5;
+        const row = Math.floor((5 - f) / 2), colIdx = (5 - f) % 2;
+        bMesh.position.set(0.22 + colIdx * 0.14, 1.54 - row * 0.14, 1.27);
+        bMesh.userData = { role: 'elevCop', elevCopFloor: f };
+        cabinRoot.add(bMesh);
+        b2ElevInteractMeshes.push(bMesh);
+        b2Elev.copButtons[f] = bMat;
+      }
+      const cabLight = new THREE.PointLight(0xf6fff9, 3.6, 8.5, 1.4);
+      cabLight.position.set(2.3, 2.45, 0);
+      cabLight.userData.dayIntensity = 3.6;
+      cabLight.userData.nightIntensity = 6.2;
+      cabinRoot.add(cabLight);
+      b2Elev.cabinLight = cabLight;
+    }
+
+    b2ElevGroup.updateMatrixWorld(true);
+    buildObstacleIndex();
+    b2Elev.updateLedDisplay(1, '●');
+  }, undefined, (err) => console.warn('โหลด elevator_b2.glb ไม่สำเร็จ:', err));
+
+  b2Elev.updateLedDisplay(1, '●');
+}
+
+function updateBuilding2Elevator(dt) {
+  if (!b2Elev.built) return;
+  const active = isElevWalkMode();
+  if (!active) {
+    if (b2Elev.riderInside) b2Elev.riderInside = false;
+    b2Elev.insideCabin = false;
+    b2Elev.nearFloor = null;
+    b2Elev.nearDist = Infinity;
+    return;
+  }
+
+  const px = camera.position.x, pz = camera.position.z, footY = camera.position.y - 1.6;
+  const inCabinXZ = (px >= -49.95 && px <= -45.45 && pz >= -150.00 && pz <= -147.04);
+  const inCabinY = Math.abs(footY - b2Elev.cabinY) < 1.6;
+  b2Elev.insideCabin = (b2Elev.state === 'moving' && b2Elev.riderInside) || (inCabinXZ && inCabinY);
+
+  let nearFl = null, nearD = Infinity;
+  for (const fl of b2Elev.floors) {
+    if (Math.abs(footY - fl.y) > 2.2) continue;
+    const d = Math.hypot(px - fl.doorX, pz - fl.cz);
+    if (d < nearD) { nearD = d; nearFl = fl; }
+  }
+  b2Elev.nearFloor = nearD <= 2.35 ? nearFl : null;
+  b2Elev.nearDist = nearD;
+
+  const curFl = b2Elev.getFloor(b2Elev.currentFloor);
+  const DOOR_SPEED = 1.55;
+
+  if (b2Elev.state === 'opening') {
+    curFl.openAmt = Math.min(1, curFl.openAmt + dt * DOOR_SPEED);
+    if (curFl.openAmt >= 1) b2Elev.state = 'open';
+  } else if (b2Elev.state === 'closing') {
+    curFl.openAmt = Math.max(0, curFl.openAmt - dt * DOOR_SPEED);
+    if (curFl.openAmt <= 0) {
+      if (b2Elev.pendingFloor && b2Elev.pendingFloor !== b2Elev.currentFloor) {
+        const dest = b2Elev.pendingFloor; b2Elev.pendingFloor = null;
+        b2Elev._beginMove(dest, b2Elev.riderInside || b2Elev.insideCabin);
+      } else {
+        b2Elev.pendingFloor = null; b2Elev.state = 'idle';
+      }
+    }
+  } else if (b2Elev.state === 'open') {
+    const distFromOpen = Math.hypot(px - curFl.doorX, pz - curFl.cz);
+    if (!b2Elev.insideCabin && (distFromOpen > 3.0 || Math.abs(footY - curFl.y) > 2.6)) {
+      b2Elev.state = 'closing';
+    }
+  } else if (b2Elev.state === 'moving') {
+    b2Elev.moveT = Math.min(1, b2Elev.moveT + dt / b2Elev.moveDur);
+    const k = b2Elev.moveT * b2Elev.moveT * (3 - 2 * b2Elev.moveT);
+    b2Elev.cabinY = b2Elev.startY + (b2Elev.endY - b2Elev.startY) * k;
+
+    let passF = b2Elev.currentFloor, bestDy = Infinity;
+    for (const fl of b2Elev.floors) {
+      const dy = Math.abs(b2Elev.cabinY - fl.y);
+      if (dy < bestDy) { bestDy = dy; passF = fl.f; }
+    }
+    b2Elev.displayFloor = passF;
+    b2Elev.updateLedDisplay(passF, b2Elev.endY > b2Elev.startY ? '▲' : '▼');
+
+    if (b2Elev.riderInside) {
+      camera.position.y = b2Elev.cabinY + 1.6;
+      lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
+      fallVel = 0; isGrounded = true; coyoteT = 0.12;
+    }
+
+    if (b2Elev.moveT >= 1) {
+      b2Elev.cabinY = b2Elev.endY;
+      b2Elev.currentFloor = b2Elev.targetFloor;
+      b2Elev.displayFloor = b2Elev.currentFloor;
+      if (b2Elev.riderInside) {
+        camera.position.y = b2Elev.cabinY + 1.6;
+        lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
+        mascotGround = null;
+        updateFloorBar(camera.position.x, b2Elev.cabinY, camera.position.z);
+        setWhere(`🛗 อาคาร อบจ. • ชั้น ${b2Elev.currentFloor}`);
+        b2Elev.riderInside = false;
+      }
+      b2Elev.updateLedDisplay(b2Elev.currentFloor, '●');
+      playElevDing();
+      b2Elev.state = 'opening';
+    }
+  }
+
+  if (b2Elev.cabinObj) {
+    b2Elev.cabinObj.position.y = b2Elev.cabinY;
+    b2Elev.cabinObj.updateMatrixWorld(true);
+  }
+  for (const fl of b2Elev.floors) {
+    const slide = fl.openAmt * (fl.w * 0.46);
+    fl.leftLeaf.position.z = fl.baseLeftZ - slide;
+    fl.rightLeaf.position.z = fl.baseRightZ + slide;
+    if (fl.callLamp) {
+      const callingThis = (b2Elev.state === 'moving' && b2Elev.targetFloor === fl.f) || (b2Elev.nearFloor === fl);
+      fl.callLamp.emissive.setHex(callingThis ? 0xfbbf24 : 0x34d399);
+      fl.callLamp.emissiveIntensity = callingThis ? 1.4 : 0.45;
+    }
+  }
+}
+
+let activeElevUI = null;
+function updateElevatorHUD() {
+  if (!isElevWalkMode()) {
+    activeElevUI = null;
+    b1Elev.hideAllUI();
+    return;
+  }
+  // เลือกลิฟต์ที่ผู้เล่นกำลังใช้งานหรือยืนอยู่ใกล้ที่สุด (อาคาร 1 หรือ อาคาร อบจ.)
+  let el = null;
+  if (b2Elev.built && ((b2Elev.state === 'moving' && b2Elev.riderInside) || b2Elev.insideCabin || b2Elev.nearFloor)) el = b2Elev;
+  else if (b1Elev.built && ((b1Elev.state === 'moving' && b1Elev.riderInside) || b1Elev.insideCabin || b1Elev.nearFloor)) el = b1Elev;
+  activeElevUI = el;
+  if (!el) { b1Elev.hideAllUI(); return; }
+
   const callBtn = $('elevCallBtn'), panel = $('elevPanel'), stBar = $('elevStatus');
-  const showPanel = b1Elev.insideCabin || (b1Elev.nearFloor && b1Elev.currentFloor === b1Elev.nearFloor.f && (b1Elev.state === 'open' || b1Elev.state === 'opening'));
-  const showCall = !showPanel && !!b1Elev.nearFloor && b1Elev.state !== 'moving';
+  const isB2 = el === b2Elev;
+  if ($('elevCallText')) $('elevCallText').textContent = isB2 ? b2Elev.callLabel : '🛗 เรียกลิฟต์ (อาคารเฉลิมพระเกียรติ)';
+  if ($('elevPanelTitle')) $('elevPanelTitle').textContent = isB2 ? b2Elev.panelTitle : '🛗 ลิฟต์ อาคาร 1';
+  if ($('elevLedFloor')) $('elevLedFloor').textContent = `ชั้น ${el.displayFloor}`;
+  if ($('elevLedDir')) $('elevLedDir').textContent = el.state === 'moving' ? (el.endY > el.startY ? '▲' : '▼') : '●';
+  if ($('elevDoorState')) {
+    $('elevDoorState').textContent = el.state === 'moving'
+      ? `กำลังไปชั้น ${el.targetFloor}`
+      : el.state === 'opening' ? 'กำลังเปิดประตู'
+      : el.state === 'closing' ? 'กำลังปิดประตู'
+      : el.state === 'open' ? 'ประตูเปิดอยู่'
+      : 'พร้อมใช้งาน';
+  }
+
+  const showPanel = el.insideCabin || (el.nearFloor && el.currentFloor === el.nearFloor.f && (el.state === 'open' || el.state === 'opening'));
+  const showCall = !showPanel && !!el.nearFloor && el.state !== 'moving';
   if (callBtn) callBtn.classList.toggle('on', showCall);
   if (panel) {
     panel.classList.toggle('on', !!showPanel);
-    if (showPanel) b1Elev.syncPanelButtons();
+    if (showPanel) {
+      for (const btn of panel.querySelectorAll('button.ep-fl')) {
+        const f = +btn.dataset.ef;
+        btn.classList.toggle('cur', f === el.displayFloor);
+        btn.classList.toggle('tgt', (el.state === 'moving' || el.state === 'closing') && f === el.targetFloor && f !== el.displayFloor);
+      }
+    }
   }
   if (stBar) {
-    if (b1Elev.state === 'moving') {
-      stBar.textContent = b1Elev.riderInside
-        ? `🛗 กำลังเดินทางไปชั้น ${b1Elev.targetFloor}... (ชั้น ${b1Elev.displayFloor})`
-        : `🛗 กำลังเรียกลิฟต์มาชั้น ${b1Elev.targetFloor}... (ชั้น ${b1Elev.displayFloor})`;
+    if (el.state === 'moving') {
+      const bTag = isB2 ? 'ลิฟต์แก้ว' : 'ลิฟต์';
+      stBar.textContent = el.riderInside
+        ? `🛗 กำลังเดินทางไปชั้น ${el.targetFloor}... (ชั้น ${el.displayFloor})`
+        : `🛗 กำลังเรียก${bTag}มาชั้น ${el.targetFloor}... (ชั้น ${el.displayFloor})`;
       stBar.classList.add('on');
     } else {
       stBar.classList.remove('on');
@@ -3470,17 +3960,17 @@ function updateBuilding1Elevator(dt) {
   }
 }
 
-// ผูกอีเวนต์ปุ่มลิฟต์บนหน้าจอ (รองรับทั้งคลิกเมาส์และแตะหน้าจอมือถือ)
-$('elevCallBtn')?.addEventListener('click', (e) => { e.stopPropagation(); b1Elev.callOrToggle(); });
-$('elevOpenBtn')?.addEventListener('click', (e) => { e.stopPropagation(); b1Elev.openDoor(); });
-$('elevCloseBtn')?.addEventListener('click', (e) => { e.stopPropagation(); b1Elev.closeDoor(); });
+// ผูกอีเวนต์ปุ่มลิฟต์บนหน้าจอ (รองรับทั้งอาคาร 1 และลิฟต์แก้ว อาคาร อบจ. ทั้งเดสก์ท็อปและมือถือ)
+$('elevCallBtn')?.addEventListener('click', (e) => { e.stopPropagation(); activeElevUI?.callOrToggle(); });
+$('elevOpenBtn')?.addEventListener('click', (e) => { e.stopPropagation(); activeElevUI?.openDoor(); });
+$('elevCloseBtn')?.addEventListener('click', (e) => { e.stopPropagation(); activeElevUI?.closeDoor(); });
 $('elevPanel')?.addEventListener('click', (e) => {
   e.stopPropagation();
   const btn = e.target.closest('button.ep-fl[data-ef]');
-  if (btn) b1Elev.selectFloor(+btn.dataset.ef);
+  if (btn && activeElevUI) activeElevUI.selectFloor(+btn.dataset.ef);
 });
 loadRobloxModels();
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -4320,13 +4810,22 @@ function updateWalk(dt) {
   const moveZ = (fz * f * hk + rz * s) * sp;
   let footY = camera.position.y - 1.6;
 
-  // ขณะโดยสารลิฟต์กำลังเคลื่อนที่ข้ามชั้น: ล็อกตำแหน่งในห้องโดยสารและข้ามการเช็ก groundAt/เพดานชั่วคราว
+  // ขณะโดยสารลิฟต์กำลังเคลื่อนที่ข้ามชั้น (อาคาร 1 หรือ อาคาร อบจ.): ล็อกในห้องโดยสารและข้าม groundAt/เพดานชั่วคราว
   if (!flyMode && b1Elev.built && b1Elev.state === 'moving' && b1Elev.riderInside) {
     camera.position.x = Math.max(-69.38, Math.min(-67.92, camera.position.x + moveX * 0.35));
     camera.position.z = Math.max(87.25, Math.min(88.80, camera.position.z + moveZ * 0.35));
     camera.position.y = b1Elev.cabinY + 1.6;
     fallVel = 0; isGrounded = true; coyoteT = 0.12;
     lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b1Elev.cabinY };
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    return;
+  }
+  if (!flyMode && b2Elev.built && b2Elev.state === 'moving' && b2Elev.riderInside) {
+    camera.position.x = Math.max(-49.45, Math.min(-46.10, camera.position.x + moveX * 0.35));
+    camera.position.z = Math.max(-149.45, Math.min(-147.60, camera.position.z + moveZ * 0.35));
+    camera.position.y = b2Elev.cabinY + 1.6;
+    fallVel = 0; isGrounded = true; coyoteT = 0.12;
+    lastFloorCache = { x: camera.position.x, z: camera.position.z, y: b2Elev.cabinY };
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     return;
   }
@@ -4415,7 +4914,7 @@ addEventListener('keydown', e => {
     if (walking || /^Arrow/.test(e.code)) e.preventDefault();
   }
   if (e.code === 'Space' && walking && !flyMode) { e.preventDefault(); triggerJump(); }
-  if (e.code === 'KeyE' && isElevWalkMode() && (b1Elev.nearFloor || b1Elev.insideCabin)) { e.preventDefault(); b1Elev.callOrToggle(); }
+  if (e.code === 'KeyE' && isElevWalkMode() && activeElevUI) { e.preventDefault(); activeElevUI.callOrToggle(); }
   if (e.key === 'Escape' && walking) exitWalk();
 });
 addEventListener('keyup', e => {
@@ -4530,12 +5029,13 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
-    // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20) หรือห้องปกครอง (หมุด 8)
+    // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
     let p = h.object;
     while (p) {
+      if (p === b2ElevGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 2) };
       if (p === buddhaShrineGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 10) };
       if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
       if (p === dorm20Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 20) };
@@ -4586,12 +5086,16 @@ addEventListener('pointerup', (e) => {
   if (wasPinch || !down || e.pointerId !== down.id || e.target !== canvas) { if (down && e.pointerId === down.id) down = null; return; }
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
   if (moved > 8) return;
-  if (isElevWalkMode() && b1Elev.built && b1ElevInteractMeshes.length) {
+  if (isElevWalkMode()) {
     setRay(e);
-    const eh = ray.intersectObjects(b1ElevInteractMeshes, false)[0];
-    if (eh && eh.distance <= 5.0) {
-      b1Elev.handleMeshClick(eh.object);
-      return;
+    const allInteract = [...b1ElevInteractMeshes, ...b2ElevInteractMeshes];
+    if (allInteract.length) {
+      const eh = ray.intersectObjects(allInteract, false)[0];
+      if (eh && eh.distance <= 5.5) {
+        if (b2ElevInteractMeshes.includes(eh.object)) b2Elev.handleMeshClick(eh.object);
+        else b1Elev.handleMeshClick(eh.object);
+        return;
+      }
     }
   }
   const res = pickHit(e);
@@ -4839,6 +5343,8 @@ function loop() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   updateRouteFx(t);
   updateBuilding1Elevator(dt);
+  updateBuilding2Elevator(dt);
+  updateElevatorHUD();
   if (walking) {
     if (ap) { updateAuto(dt); }
     else if (dive) {
@@ -4887,8 +5393,8 @@ function loop() {
     updateMascot(eye, dt, t);
     const cy = yaw + camYawOff, dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, cy, 0, 'YXZ'));
     // ย่นระยะกล้องบุคคลที่ 3 อัตโนมัติหากมีผนังด้านหลัง หรืออยู่ในห้องโดยสารลิฟต์ (ไม่ให้กล้องทะลุกำแพง)
-    const inElevCab = b1Elev.built && b1Elev.insideCabin;
-    let camDist = inElevCab ? 1.15 : (currentWalkRoom ? 2.6 : 4.2);
+    const inElevCab = (b1Elev.built && b1Elev.insideCabin) || (b2Elev.built && b2Elev.insideCabin);
+    let camDist = inElevCab ? 1.25 : (currentWalkRoom ? 2.6 : 4.2);
     const hLen = Math.hypot(dir.x, dir.z);
     if (obsBuilt && hLen > 0.1) {
       const camHit = raycastObstacles(eye.x, eye.y + 0.2, eye.z, -dir.x / hLen, -dir.z / hLen, camDist);
