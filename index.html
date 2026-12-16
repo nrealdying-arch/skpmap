@@ -496,11 +496,11 @@ window.MAP_DATA = {
       x: -87.2, z: -250.5, w: 31.6, d: 31.5, topY: 11.0, rot: 0, wall: "#f4f4f4", roof: "#a8432f", roofStyle: "gable", photo: "", desc: "อาคารบริเวณทิศเหนือของโรงเรียน" }
   ],
 
-  /* ความสูงพื้นจริง (เมตร) วัดจากแผ่นพื้นแต่ละชั้นในโมเดล Roblox Studio */
+  /* ความสูงพื้นจริง (เมตร) วัดจากแผ่นพื้นแต่ละชั้นในโมเดล Roblox Studio (ตรงระดับพื้นจริง 100%) */
   floorY: {
-    1: { 1: 0.95, 2: 8.33, 3: 13.05, 4: 18.09, 5: 23.15 },
-    2: { 1: 0.65, 2: 7.88, 3: 12.61, 4: 17.07, 5: 21.70 },
-    3: { 1: 0.70, 2: 10.78, 3: 16.50 },
+    1: { 1: 1.14, 2: 8.33, 3: 13.07, 4: 18.11, 5: 23.15 },
+    2: { 1: 0.65, 2: 7.86, 3: 12.54, 4: 17.00, 5: 21.63 },
+    3: { 1: 0.70, 2: 10.78, 3: 16.29 },
     8: { 1: 0.48 },
     13: { 1: 0.24 }
   },
@@ -679,10 +679,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const FLOOR_H = 4.6;
-const DRAFT_KEY = 'skp-3dmap-buildings-v5-roblox';
+const DRAFT_KEY = 'skp-3dmap-buildings-v6-audited';
 const D = JSON.parse(JSON.stringify(window.MAP_DATA));
 let usingDraft = false;
 try {
+  // ล้างแคชร่างรุ่นเก่าที่อาจทับพิกัดอาคารหรือป้ายหมุดล่าสุด
+  for (const oldK of ['skp-3dmap-buildings-v5-roblox', 'skp-3dmap-buildings-v4', 'skp-3dmap-buildings-v3']) {
+    try { localStorage.removeItem(oldK); } catch (_) {}
+  }
   const s = localStorage.getItem(DRAFT_KEY);
   if (s) {
     const draftB = JSON.parse(s);
@@ -692,8 +696,7 @@ try {
       if (def) {
         if (def.photo) b.photo = def.photo;
         if (typeof def.topY === 'number') b.topY = def.topY;
-        if (String(b.no) === '20') { b.floors = def.floors; b.desc = def.desc; }
-        if (String(b.no) === '8') { b.name = def.name; b.desc = def.desc; }
+        b.x = def.x; b.z = def.z; b.floors = def.floors; b.desc = def.desc; b.name = def.name;
       }
     }
     D.buildings = draftB;
@@ -839,10 +842,18 @@ D.buildings.forEach(addBuilding);
 
 // ---------- โมเดล 3 มิติ Multi-Part จาก Roblox Studio ----------
 let model = null;
-const walkableMeshes = [];   // พื้นอาคาร, ทางเดิน, บันได, ลานภายนอก (ใช้กับ groundAt)
+const walkableMeshes = [];   // พื้นอาคาร, ทางเดิน, บันได, ลานภายนอก, พื้นลิฟต์ (ใช้กับ groundAt)
 const wallMeshes = [];       // ผนังและเสาหลัก
 const doorMeshes = [];       // ประตูห้องเรียนและทางเข้า (ยกเว้นไม่กันชน เพื่อให้เดินเข้าห้องได้)
-const obstacleMeshes = [];   // ผนัง + เสา + รั้ว + เฟอร์นิเจอร์ในห้องเรียน (โต๊ะ เก้าอี้ ตู้ กระดาน) ทั้งหมด
+const obstacleMeshes = [];   // ผนัง + เสา + รั้ว + กระจก + เฟอร์นิเจอร์ในห้องเรียน (โต๊ะ เก้าอี้ ตู้ กระดาน) ทั้งหมด
+const _walkSet = new Set(), _obsSet = new Set();
+const customModelPromises = []; // ติดตามการโหลดโมเดลเสริม (.glb) ทุกไฟล์เพื่ออัปเดต Collider หลังโหลดครบ 100%
+function registerWalkable(m) { if (m && !_walkSet.has(m)) { _walkSet.add(m); walkableMeshes.push(m); } }
+function registerObstacle(m, isWall = false) {
+  if (!m) return;
+  if (!_obsSet.has(m)) { _obsSet.add(m); obstacleMeshes.push(m); }
+  if (isWall && !wallMeshes.includes(m)) wallMeshes.push(m);
+}
 const downRay = new THREE.Raycaster();
 const wallRay = new THREE.Raycaster();
 
@@ -866,7 +877,8 @@ function buildObstacleIndex() {
   OBS_TRIS.length = 0;
   OBS_GRID.clear();
   if (!model || !obstacleMeshes.length) return;
-  model.updateMatrixWorld(true);
+  // อัปเดต Matrix โลกของทุกกลุ่มโมเดล (ทั้งโครงสร้างหลักและโมเดลเสริมทุกอาคาร) ก่อนสร้าง Spatial Hash Collider!
+  scene.updateMatrixWorld(true);
 
   const mWorld = new THREE.Matrix4(), instM = new THREE.Matrix4();
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
@@ -924,21 +936,21 @@ function buildObstacleIndex() {
           continue;
         }
 
-        // เลือกแกนหลักในระนาบ XZ เพื่อสร้าง 2D OBB ที่แนบสนิทแม้หมุนเฉียง
-        let ux = 1, uz = 0, hx = halfX, hz = halfZ;
+        // เลือกแกนหลักในระนาบ XZ เพื่อสร้าง 2D OBB ที่แนบสนิทแม้หมุนเฉียง (ดันความหนาขั้นต่ำ 5.5 ซม. ป้องกันทะลุกระจก/ผนังบาง)
+        let ux = 1, uz = 0, hx = Math.max(halfX, 0.055), hz = Math.max(halfZ, 0.055);
         const pxLen = Math.hypot(axX.x, axX.z), pzLen = Math.hypot(axZ.x, axZ.z), pyLen = Math.hypot(axY.x, axY.z);
         if (pyLen < 0.05 && pxLen > 1e-4 && pzLen > 1e-4) {
           ux = axX.x / pxLen; uz = axX.z / pxLen;
           // ตรวจว่า axX และ axZ ตั้งฉากกันในระนาบ XZ
           const vx = -uz, vz = ux;
-          hx = Math.abs(axX.x * ux + axX.z * uz) + Math.abs(axZ.x * ux + axZ.z * uz) + Math.abs(axY.x * ux + axY.z * uz);
-          hz = Math.abs(axX.x * vx + axX.z * vz) + Math.abs(axZ.x * vx + axZ.z * vz) + Math.abs(axY.x * vx + axY.z * vz);
+          hx = Math.max(0.055, Math.abs(axX.x * ux + axX.z * uz) + Math.abs(axZ.x * ux + axZ.z * uz) + Math.abs(axY.x * ux + axY.z * uz));
+          hz = Math.max(0.055, Math.abs(axX.x * vx + axX.z * vz) + Math.abs(axZ.x * vx + axZ.z * vz) + Math.abs(axY.x * vx + axY.z * vz));
         }
 
         const oi = OBS_OBBS.length;
         OBS_OBBS.push(ctr.x, ctr.z, ux, uz, hx, hz, ctr.y - halfY, ctr.y + halfY);
-        const gx0 = Math.floor((ctr.x - halfX) / OBS_CELL), gx1 = Math.floor((ctr.x + halfX) / OBS_CELL);
-        const gz0 = Math.floor((ctr.z - halfZ) / OBS_CELL), gz1 = Math.floor((ctr.z + halfZ) / OBS_CELL);
+        const gx0 = Math.floor((ctr.x - Math.max(halfX, hx)) / OBS_CELL), gx1 = Math.floor((ctr.x + Math.max(halfX, hx)) / OBS_CELL);
+        const gz0 = Math.floor((ctr.z - Math.max(halfZ, hz)) / OBS_CELL), gz1 = Math.floor((ctr.z + Math.max(halfZ, hz)) / OBS_CELL);
         for (let gx = gx0; gx <= gx1; gx++)
           for (let gz = gz0; gz <= gz1; gz++)
             getObsCell(gx, gz, true).obbs.push(oi);
@@ -977,6 +989,12 @@ function buildObstacleIndex() {
     }
   }
   obsBuilt = true;
+}
+let _rebuildTimer = null;
+function rebuildColliders(immediate = false) {
+  if (immediate) { clearTimeout(_rebuildTimer); _rebuildTimer = null; buildObstacleIndex(); return; }
+  clearTimeout(_rebuildTimer);
+  _rebuildTimer = setTimeout(() => { _rebuildTimer = null; buildObstacleIndex(); }, 60);
 }
 
 // ยิง Ray แนวนอน (ox, oy, oz) ทิศ (dx, 0, dz) ระยะ maxDist เทียบกับ OBB และ Triangles ใน OBS_GRID
@@ -1074,8 +1092,8 @@ function raycastObstacles(ox, oy, oz, dx, dz, maxDist) {
         const v = (dx * qx + dz * qz) * invDet;
         if (v < 0 || u + v > 1) continue;
         const tHit = (e2x * qx + e2y * qy + e2z * qz) * invDet;
-        if (tHit >= 0 && tHit < bestT) {
-          bestT = tHit;
+        if (tHit >= -0.025 && tHit < bestT) {
+          bestT = Math.max(0, tHit);
           let nx = OBS_TRIS[ti + 9], nz = OBS_TRIS[ti + 11];
           const nl = Math.hypot(nx, nz) || 1;
           nx /= nl; nz /= nl;
@@ -1218,10 +1236,10 @@ async function loadRobloxModels() {
         m.side = THREE.DoubleSide;
         if ('metalness' in m) { m.metalness = Math.min(m.metalness ?? 0, 0.15); m.roughness = Math.max(m.roughness ?? 0.85, 0.65); }
       }
-      if (isWalk) walkableMeshes.push(o);
-      else if (isWall) { wallMeshes.push(o); obstacleMeshes.push(o); }
+      if (isWalk) registerWalkable(o);
+      else if (isWall) registerObstacle(o, true);
       else if (isDoor) doorMeshes.push(o);
-      else obstacleMeshes.push(o);
+      else registerObstacle(o, false);
     });
     root.add(part);
   };
@@ -1248,11 +1266,11 @@ async function loadRobloxModels() {
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
+      buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
+      Promise.allSettled(customModelPromises).then(() => rebuildColliders(true));
     }
-    model.updateMatrixWorld(true);
-    b1ElevGroup.updateMatrixWorld(true);
-    b2ElevGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    scene.updateMatrixWorld(true);
+    rebuildColliders(true);
     for (const [b, r] of RT) r.top = modelTop(b);
   };
 
@@ -2135,7 +2153,7 @@ function buildBuddhaShrine() {
   shrine.add(lpAnchor);
   {
     const lpLoader = new GLTFLoader();
-    lpLoader.load('model/luangpho.glb?v=1', (gltf) => {
+    customModelPromises.push(new Promise((resLP) => lpLoader.load('model/luangpho.glb?v=1', (gltf) => {
       const statue = gltf.scene;
       statue.name = 'LuangPhoSuankularb_SculptedGLB';
       statue.position.set(0, 0, 0);
@@ -2164,9 +2182,11 @@ function buildBuddhaShrine() {
         }
       });
       lpAnchor.add(statue);
+      resLP();
     }, undefined, (err) => {
       console.error('โหลด model/luangpho.glb ไม่สำเร็จ:', err);
-    });
+      resLP();
+    })));
 
     // กระถางเซรามิกสีเขียวเข้มคู่ซ้าย-ขวาข้างฐานพระ (คงไว้เหมือนเดิม)
     const potMat = new THREE.MeshStandardMaterial({ color: 0x355342, roughness: 0.38, metalness: 0.15 });
@@ -2251,7 +2271,7 @@ function buildRamaVMonument() {
   // 1) โหลดโมเดล 3 มิติพระบรมรูปรัชกาลที่ 5 องค์ใหม่ (ปั้นละเอียด 35,066 tris จากวิดีโอรอบด้าน 360° ด้วย Blender 5.3)
   //    จุดหมุน Pivot อยู่ที่กึ่งกลางฐานล่างสุดของแผ่นฐานสำริด วางแนบสนิทบนแท่นฐาน Statue base (y = 3.48 ม.) พอดี
   const statueLoader = new GLTFLoader();
-  statueLoader.load('model/rama5.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resR5) => statueLoader.load('model/rama5.glb?v=1', (gltf) => {
     const statue = gltf.scene;
     statue.name = 'KingRamaV_SculptedGLB';
     statue.position.set(0, 3.48, 0);
@@ -2269,9 +2289,11 @@ function buildRamaVMonument() {
       }
     });
     mon.add(statue);
+    resR5();
   }, undefined, (err) => {
     console.error('โหลด model/rama5.glb ไม่สำเร็จ:', err);
-  });
+    resR5();
+  })));
 
   // 3) พุ่มข้าวบิณฑ์สำริดคู่ซ้าย-ขวา ตั้งบนแท่น y=2.10 ขนาบฐานพระบรมรูป (ตามภาพถ่ายจริง)
   const phumProfile = [
@@ -2435,15 +2457,16 @@ function buildAthletesDorm20() {
   dorm20Group.add(anchor);
 
   const dormLoader = new GLTFLoader();
-  dormLoader.load('model/dorm20.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resDorm) => dormLoader.load('model/dorm20.glb?v=2', (gltf) => {
     const dorm = gltf.scene;
     dorm.name = 'AthletesDorm20_SculptedGLB';
     dorm.traverse(o => {
       if (!o.isMesh) return;
       const nm = o.name || o.parent?.name || '';
       const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
       const isWall = /^WALL_/.test(nm);
-      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
       o.castShadow = !IS_MOBILE && !isWalk;
       o.receiveShadow = !IS_MOBILE;
       for (const m of [].concat(o.material)) {
@@ -2455,16 +2478,19 @@ function buildAthletesDorm20() {
         }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
-      else if (isWall) { wallMeshes.push(o); obstacleMeshes.push(o); }
-      else obstacleMeshes.push(o);
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
+      else if (isWall) registerObstacle(o, true);
+      else registerObstacle(o, false);
     });
     anchor.add(dorm);
     dorm20Group.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resDorm();
   }, undefined, (err) => {
     console.error('โหลด model/dorm20.glb ไม่สำเร็จ:', err);
-  });
+    resDorm();
+  })));
 
   // ไฟส่องสว่างโถงทางเข้า ป้ายสโมสรฟุตบอลฯ และระเบียงหอพักในโหมดกลางคืน
   const signLight = new THREE.PointLight(0xfff1d6, 0.0, 18, 1.4);
@@ -2494,17 +2520,18 @@ function buildRoseGardenCafe() {
   cafeGroup.add(anchor);
 
   const cafeLoader = new GLTFLoader();
-  cafeLoader.load('model/cafe.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resCafe) => cafeLoader.load('model/cafe.glb?v=1', (gltf) => {
     const cafe = gltf.scene;
     cafe.name = 'RoseGardenCafe_SculptedGLB';
     cafe.traverse(o => {
       if (!o.isMesh) return;
       const nm = o.name || o.parent?.name || '';
       const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
       const isWall = /^WALL_/.test(nm);
       const isGlass = /Glass|LogoCircle|ThaiSlogan/i.test(nm);
       const isLamp = /WarmLamps/i.test(nm);
-      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : 'furn';
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
       o.castShadow = !IS_MOBILE && !isWalk && !isGlass;
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
@@ -2512,7 +2539,7 @@ function buildRoseGardenCafe() {
         if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         if (isGlass) {
           m.transparent = true;
-          m.depthWrite = /LogoCircle|ThaiSlogan/i.test(nm) ? false : false;
+          m.depthWrite = false;
         }
         if (isLamp && 'emissive' in m) {
           m.emissive = new THREE.Color(0xffdfa0);
@@ -2524,19 +2551,22 @@ function buildRoseGardenCafe() {
         }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
       else if (isWall) {
-        if (!/LogoCircle|ThaiSlogan/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/LogoCircle|ThaiSlogan/i.test(nm)) registerObstacle(o, true);
       } else {
-        obstacleMeshes.push(o);
+        registerObstacle(o, false);
       }
     });
     anchor.add(cafe);
     cafeGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resCafe();
   }, undefined, (err) => {
     console.error('โหลด model/cafe.glb ไม่สำเร็จ:', err);
-  });
+    resCafe();
+  })));
 
   // ไฟโทนอุ่นภายในโซนที่นั่งฝั่งซ้ายและเคาน์เตอร์สั่งเครื่องดื่มฝั่งขวา เพื่อให้เห็นรายละเอียดผ่านกระจกใสชัดเจนทั้งกลางวันและกลางคืน
   const loungeLight = new THREE.PointLight(0xffe6bd, 2.8, 14, 1.3);
@@ -2571,7 +2601,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  prLoader.load('model/pr_lobby.glb?v=5', (gltf) => {
+  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=5', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
@@ -2603,23 +2633,25 @@ function buildPRLobby() {
         }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
+      if (isWalk) registerWalkable(o);
       else if (isDoor) doorMeshes.push(o); // ประตูบานคู่เดินผ่านเข้าไปในห้องประชาสัมพันธ์ได้!
       else if (isWall) {
-        if (!/NeonHeroSign|Ceiling|Downlights|Skylight/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/NeonHeroSign|Ceiling|Downlights|Skylight/i.test(nm)) registerObstacle(o, true);
       } else {
-        obstacleMeshes.push(o);
+        registerObstacle(o, false);
       }
     });
     anchor.add(lobby);
     prLobbyGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resPRL();
   }, undefined, (err) => {
     console.error('โหลด model/pr_lobby.glb ไม่สำเร็จ:', err);
-  });
+    resPRL();
+  })));
 
   // โหลดเฟอร์นิเจอร์และพื้นลายไม้ภายในห้องประชาสัมพันธ์ทั้ง 4 โซน (model/pr_interior.glb) วางร่วมแกนกับโถงประตูบานคู่
-  prLoader.load('model/pr_interior.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resPRI) => prLoader.load('model/pr_interior.glb?v=2', (gltf) => {
     const interior = gltf.scene;
     interior.name = 'PRInterior_SculptedGLB';
     interior.traverse(o => {
@@ -2640,19 +2672,21 @@ function buildPRLobby() {
         else if (/SchoolBanner|RingBinders/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x181818); m.emissiveIntensity = 0.14; }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
+      if (isWalk) registerWalkable(o);
       else if (isWall) {
-        if (!/Downlights|VerticalBlinds|SchoolBanner/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/Downlights|VerticalBlinds|SchoolBanner/i.test(nm)) registerObstacle(o, true);
       } else {
-        if (!/CabinetGlass|Papers|OrangeProps|RedPropsFlowers|FlowerLeaves|AudioScreen/i.test(nm)) obstacleMeshes.push(o);
+        if (!/CabinetGlass|Papers|OrangeProps|RedPropsFlowers|FlowerLeaves|AudioScreen/i.test(nm)) registerObstacle(o, false);
       }
     });
     anchor.add(interior);
     prLobbyGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resPRI();
   }, undefined, (err) => {
     console.error('โหลด model/pr_interior.glb ไม่สำเร็จ:', err);
-  });
+    resPRI();
+  })));
 
   // แสงไฟนีออน Backlight ชมพู (ซ้าย) -> ฟ้า (ขวา) + โคมดาวน์ไลท์วอร์มไวท์บนฝ้าเพดาน + ไฟภายในห้องประชาสัมพันธ์
   // (ในพิกัดท้องถิ่น Three.js ของ anchor: +X=ขวา(เหนือ), +Y=บน, +Z=ด้านหน้าออกทางเดิน, -Z=ด้านในห้อง)
@@ -2689,7 +2723,7 @@ function buildBuilding8() {
   building8Group.add(anchor);
 
   const b8Loader = new GLTFLoader();
-  b8Loader.load('model/building8.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resB8) => b8Loader.load('model/building8.glb?v=2', (gltf) => {
     const b8 = gltf.scene;
     b8.name = 'Building8_SculptedGLB';
     b8.traverse(o => {
@@ -2711,20 +2745,22 @@ function buildBuilding8() {
         if (/MainSign|PinkSign|BlueSign/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x1c1a18); m.emissiveIntensity = 0.20; }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
-      else if (isDoor) doorMeshes.push(o); // ประตูบานเลื่อนหน้าอาคารและประตูเชื่อมภายในเดินทะลุเข้า-ออกได้!
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
       else if (isWall) {
-        if (!/MainSign|PinkSign|BlueSign|SkyBlueBlinds/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/MainSign|PinkSign|BlueSign|SkyBlueBlinds/i.test(nm)) registerObstacle(o, true);
       } else {
-        if (!/CeilingLEDs/i.test(nm)) obstacleMeshes.push(o);
+        if (!/CeilingLEDs/i.test(nm)) registerObstacle(o, false);
       }
     });
     anchor.add(b8);
     building8Group.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resB8();
   }, undefined, (err) => {
     console.error('โหลด model/building8.glb ไม่สำเร็จ:', err);
-  });
+    resB8();
+  })));
 
   // ไฟส่องสว่างภายในห้องปกครอง (สว่างชัดทั้งกลางวันและกลางคืน) + ไฟหน้าป้ายอาคารตอนกลางคืน
   for (const [lx, lz, di, ni] of [[-4.5, -1.0, 3.8, 9.0], [0.0, 1.5, 4.2, 9.5], [5.8, -0.5, 3.6, 8.5]]) {
@@ -2755,7 +2791,7 @@ function buildBuilding13() {
   building13Group.add(anchor);
 
   const b13Loader = new GLTFLoader();
-  b13Loader.load('model/building13.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resB13) => b13Loader.load('model/building13.glb?v=1', (gltf) => {
     const b13 = gltf.scene;
     b13.name = 'Building13_SculptedGLB';
     b13.traverse(o => {
@@ -2778,20 +2814,22 @@ function buildBuilding13() {
         else if (/Sign410[12]/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x22262c); m.emissiveMap = m.map; m.emissiveIntensity = 0.26; }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
+      if (isWalk) registerWalkable(o);
       else if (isDoor) doorMeshes.push(o);
       else if (isWall) {
-        if (!/Roof|WhiteSoffit|SteelTrusses|WireMeshVents|Sign410/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/Roof|WhiteSoffit|SteelTrusses|WireMeshVents|Sign410/i.test(nm)) registerObstacle(o, true);
       } else {
-        if (!/CeilingLEDs/i.test(nm)) obstacleMeshes.push(o);
+        if (!/CeilingLEDs/i.test(nm)) registerObstacle(o, false);
       }
     });
     anchor.add(b13);
     building13Group.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resB13();
   }, undefined, (err) => {
     console.error('โหลด model/building13.glb ไม่สำเร็จ:', err);
-  });
+    resB13();
+  })));
 
   // ไฟฟลูออเรสเซนต์ภายในห้องปฏิบัติการอุตสาหกรรม (ซ้าย -X) & คหกรรม (ขวา +X) + ไฟใต้ชายคาหน้าอาคาร
   for (const [lx, lz, di, ni] of [[-11.0, 0.2, 4.0, 9.5], [-4.5, 0.2, 3.8, 9.0], [4.5, 0.2, 3.8, 9.0], [11.0, 0.2, 4.0, 9.5]]) {
@@ -2823,7 +2861,7 @@ function buildStaniRuammit() {
   ruammitGroup.add(anchor);
 
   const rmLoader = new GLTFLoader();
-  rmLoader.load('model/ruammit.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resRM) => rmLoader.load('model/ruammit.glb?v=1', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'StaniRuammit_SculptedGLB';
     rm.traverse(o => {
@@ -2845,19 +2883,21 @@ function buildStaniRuammit() {
         else if (/Bulbs/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xffe098); m.emissiveIntensity = 2.8; }
         m.needsUpdate = true;
       }
-      if (isWalk) walkableMeshes.push(o);
+      if (isWalk) registerWalkable(o);
       else if (isWall) {
-        if (!/WaveRoof|GreenTarp|SignBox|SignFront|Timber/i.test(nm)) { wallMeshes.push(o); obstacleMeshes.push(o); }
+        if (!/WaveRoof|GreenTarp|SignBox|SignFront|Timber/i.test(nm)) registerObstacle(o, true);
       } else {
-        if (!/Bulbs|DisplayGlass|FreshVeggies|FoodItems|YellowGasHose/i.test(nm)) obstacleMeshes.push(o);
+        if (!/Bulbs|DisplayGlass|FreshVeggies|FoodItems|YellowGasHose/i.test(nm)) registerObstacle(o, false);
       }
     });
     anchor.add(rm);
     ruammitGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
+    resRM();
   }, undefined, (err) => {
     console.error('โหลด model/ruammit.glb ไม่สำเร็จ:', err);
-  });
+    resRM();
+  })));
 
   // ไฟหลอดกลมโทนอุ่นใต้หลังคาสถานีรวมมิตร (สว่างอบอุ่นสไตล์ร้านอาหารยามเย็น) + แสงสีฟ้าอ่อนจากตู้แช่
   for (const [lx, lz, di, ni] of [[-5.4, 1.6, 1.8, 9.5], [-0.4, 1.6, 2.0, 10.0], [5.1, 1.6, 2.2, 11.0]]) {
@@ -3733,7 +3773,7 @@ function buildBuilding2Elevator() {
   b2ElevGroup.add(anchor);
 
   const glbLoader = new GLTFLoader();
-  glbLoader.load('model/elevator_b2.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resE2) => glbLoader.load('model/elevator_b2.glb?v=1', (gltf) => {
     const sc = gltf.scene;
     let cabinRoot = null;
     sc.traverse(o => {
@@ -3760,12 +3800,10 @@ function buildBuilding2Elevator() {
       }
       if (isWalk) {
         o.userData.role = 'walk';
-        walkableMeshes.push(o);
+        registerWalkable(o);
       } else if (!isCabin && !isSign && !/GuideRails/i.test(nm)) {
-        // โครงเหล็ก กระจกภายนอก แนวผนังเชื่อมต่อ และขอบกันชนเหลือง-ดำ เป็นวัตถุกันชนจริง!
         o.userData.role = 'wall';
-        wallMeshes.push(o);
-        obstacleMeshes.push(o);
+        registerObstacle(o, true);
       }
     });
     anchor.add(sc);
@@ -3799,9 +3837,10 @@ function buildBuilding2Elevator() {
     }
 
     b2ElevGroup.updateMatrixWorld(true);
-    buildObstacleIndex();
+    rebuildColliders();
     b2Elev.updateLedDisplay(1, '●');
-  }, undefined, (err) => console.warn('โหลด elevator_b2.glb ไม่สำเร็จ:', err));
+    resE2();
+  }, undefined, (err) => { console.warn('โหลด elevator_b2.glb ไม่สำเร็จ:', err); resE2(); })));
 
   b2Elev.updateLedDisplay(1, '●');
 }
@@ -3969,8 +4008,38 @@ $('elevPanel')?.addEventListener('click', (e) => {
   const btn = e.target.closest('button.ep-fl[data-ef]');
   if (btn && activeElevUI) activeElevUI.selectFloor(+btn.dataset.ef);
 });
+// ==============================================================================
+// แนวกันตกขอบระเบียงชั้น 2-5 (อาคาร 1 & 3) + แท่นกันชนศาลาหลวงพ่อ/อนุสาวรีย์ ร.5
+// ป้องกันการวิ่งหรือกระโดดข้ามราวระเบียงร่วงตกจากชั้นสูง และป้องกันการเดินทะลุแท่นอนุสาวรีย์
+// ==============================================================================
+const balconyGuardGroup = new THREE.Group();
+balconyGuardGroup.name = 'HighFloorBalconyGuards';
+scene.add(balconyGuardGroup);
+function buildBalconyGuardColliders() {
+  if (balconyGuardGroup.children.length) return;
+  const invMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+  const addGuard = (x0, x1, y0, y1, z0, z1) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), invMat);
+    m.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+    m.userData.role = 'wall';
+    balconyGuardGroup.add(m);
+    registerObstacle(m, true);
+  };
+  // อาคาร 1 (อาคารเฉลิมพระเกียรติ) ระเบียงชั้น 2-5 (Y = 8.1 .. 26.6)
+  addGuard(-47.10, -46.80,  8.1, 26.6, -31.5,  84.45); // ระเบียงปีกตะวันตกฝั่งหันเข้าลานเสาธง (+X)
+  addGuard(-47.10,  58.00,  8.1, 26.6,  84.20, 84.50); // ระเบียงปีกใต้ฝั่งหันเหนือเข้าลานเสาธง (-Z)
+  addGuard(-55.50, -46.80,  8.1, 26.6, -31.6, -31.30); // กันตกปลายทางเดินด้านเหนือปีกตะวันตก
+  addGuard( 57.60,  58.00,  8.1, 26.6,  84.20, 90.50); // กันตกปลายทางเดินด้านตะวันออกปีกใต้
+  // อาคาร 3 (โรงอาหาร/หอประชุม) ระเบียงชั้น 2-3 (Y = 10.4 .. 19.8)
+  addGuard(-49.80, -49.50, 10.4, 19.8, -122.0, -35.5);
+  // แท่นประดิษฐานศาลหลวงพ่อสวนกุหลาบ (หมุด 10: X≈90.4, Z≈91.4) และแท่นพระบรมรูป ร.5 (หมุด 23: X≈73.8, Z≈153.0)
+  addGuard( 88.20,  92.60,  0.5,  3.8,  88.00,  91.60); // แท่นบูชาองค์หลวงพ่อ (กันเดินทะลุแท่นพระ แต่เดินขึ้นชานหน้าศาลาได้)
+  addGuard( 70.60,  77.00,  1.6,  6.5, 150.20, 156.20); // แท่นฐานพระบรมรูปรัชกาลที่ 5
+  balconyGuardGroup.updateMatrixWorld(true);
+}
+
 loadRobloxModels();
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -4540,14 +4609,21 @@ function goToRoom(r) {
   showRoomInfo(r);
 }
 
-// ---------- ระบบเช็กความสูงพื้น (groundAt) แบบ 5-Point Foot Probe รองรับทุกชั้นและบันได ----------
+// ---------- ระบบเช็กความสูงพื้น (groundAt) แบบ 9-Point Chest-Level Foot Probe รองรับทุกชั้น บันได และรอยต่อประตู ----------
 const _rayOrigin = new THREE.Vector3(), _rayDown = new THREE.Vector3(0, -1, 0), _rayDir = new THREE.Vector3();
-const FOOT_PROBES = [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]];
+const FOOT_PROBES = [
+  [0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18],
+  [0.32, 0.22], [-0.32, 0.22], [0.32, -0.22], [-0.32, -0.22]
+];
+const SEAM_RING_PROBES = [
+  [0.48, 0], [-0.48, 0], [0, 0.48], [0, -0.48],
+  [0.36, 0.36], [-0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]
+];
 function groundAt(x, z, fromY = 80, multiSample = true) {
   if (!model) return 0;
   const targets = walkableMeshes.length ? walkableMeshes : [model];
-  const startY = Math.max(fromY, 1.2);
-  downRay.far = startY + 35;
+  const startY = Math.max(fromY, 1.25);
+  downRay.far = startY + 40;
   let bestY = -Infinity;
   const n = multiSample ? FOOT_PROBES.length : 1;
   for (let i = 0; i < n; i++) {
@@ -4563,11 +4639,30 @@ function groundAt(x, z, fromY = 80, multiSample = true) {
   downRay.far = Infinity;
   return isFinite(bestY) ? bestY : 0;
 }
+function seamGroundNear(x, z, refFootY) {
+  if (!model) return -Infinity;
+  const targets = walkableMeshes.length ? walkableMeshes : [model];
+  const startY = refFootY + 1.25;
+  downRay.far = 3.2;
+  let bestY = -Infinity;
+  for (let i = 0; i < SEAM_RING_PROBES.length; i++) {
+    downRay.set(_rayOrigin.set(x + SEAM_RING_PROBES[i][0], startY, z + SEAM_RING_PROBES[i][1]), _rayDown);
+    const hits = downRay.intersectObjects(targets, false);
+    for (const h of hits) {
+      if (h.point.y <= startY + 0.05 && Math.abs(h.point.y - refFootY) <= 0.90) {
+        if (h.point.y > bestY) bestY = h.point.y;
+        break;
+      }
+    }
+  }
+  downRay.far = Infinity;
+  return bestY;
+}
 
-// ---------- ระบบกันชน 3-Ray Parallel Cylinder Sweep × 3 ระดับความสูง + Wall Sliding + Sub-steps ----------
-const PLAYER_RADIUS = 0.28;                  // รัศมีตัวละคร (ผ่านช่องประตูและช่องโต๊ะเรียนได้พอดี)
-const COLLISION_HEIGHTS = [0.48, 0.95, 1.45]; // ล่าง/เอว/อก (พ้นขั้นบันได 0.28m แต่จับโต๊ะ เก้าอี้ ราวระเบียง และผนังครบ)
-const MAX_SUBSTEP = 0.15;                    // ระยะก้าวย่อยสูงสุด ป้องกันเดิน/วิ่งเร็วทะลุผนังบาง
+// ---------- ระบบกันชน 8-Direction + 3-Ray Parallel Capsule Sweep × 3 ระดับความสูง + Wall Sliding + Sub-steps ----------
+const PLAYER_RADIUS = 0.35;                  // รัศมีตัวละคร 0.35 ม. (กันทะลุกำแพง/กระจกและยังผ่านช่องประตู 1.0-2.4 ม. ได้สบาย)
+const COLLISION_HEIGHTS = [0.35, 0.90, 1.45]; // 3 ระดับความสูง (ล่าง/เอว/อก — พ้นขั้นบันได แต่จับขอบระเบียง โต๊ะ ผนัง กระจกครบ)
+const MAX_SUBSTEP = 0.14;                    // ระยะก้าวย่อยไม่เกิน 0.14 ม. ป้องกันวิ่งเร็ว (Shift) หรือเฟรมตกแล้วทะลุผนังบาง
 const CAPSULE_DIRS = Array.from({ length: 8 }, (_, i) => {
   const a = (i * Math.PI) / 4;
   return [Math.cos(a), Math.sin(a)];
@@ -4598,11 +4693,12 @@ function findFreeSpawn(x, z, footY) {
   return { x, z };
 }
 
-// กวาดเรย์ขนาน 3 เส้น (ซ้าย -0.21m, กลาง 0, ขวา +0.21m) + หนวดมุม ±42° ที่ 3 ระดับความสูง -> ผนังบาง/มุมโต๊ะหลุดลอดไม่ได้
+// กวาดเรย์ขนาน 3 เส้น (ซ้าย -0.25m, กลาง 0, ขวา +0.25m) + หนวดมุม ±42° + เช็ก 8 ทิศรอบตัวที่ 3 ระดับความสูง -> กันทะลุผนังบาง/กระจก 100%
 function sweepCapsule(ox, oz, footY, dirX, dirZ, stepDist) {
   const perpX = -dirZ, perpZ = dirX;
   const maxD = stepDist + PLAYER_RADIUS;
-  const sideMaxD = stepDist + 0.21;
+  const sideOff = 0.25;
+  const sideMaxD = stepDist + sideOff;
   let bestDist = Infinity, bestNx = 0, bestNz = 0;
   const wLx = dirX * WHISKER_COS - dirZ * WHISKER_SIN, wLz = dirX * WHISKER_SIN + dirZ * WHISKER_COS;
   const wRx = dirX * WHISKER_COS + dirZ * WHISKER_SIN, wRz = -dirX * WHISKER_SIN + dirZ * WHISKER_COS;
@@ -4612,20 +4708,30 @@ function sweepCapsule(ox, oz, footY, dirX, dirZ, stepDist) {
     // 1) เรย์กลางตรงไปข้างหน้า
     let hit = raycastObstacles(ox, oy, oz, dirX, dirZ, maxD);
     if (hit && hit.dist < bestDist) { bestDist = hit.dist; bestNx = hit.nx; bestNz = hit.nz; }
-    // 2) เรย์ขนานซ้าย/ขวา (ครอบคลุมความกว้างไหล่/ลำตัวเต็มหน้าตัด ไม่ให้มุมผนังบางหลุดเข้ากลาง)
-    for (const s of [-0.21, 0.21]) {
+    // 2) เรย์ขนานซ้าย/ขวา (ครอบคลุมหน้าตัดลำตัวเต็มความกว้าง ไม่ให้มุมผนังบางหลุดเข้ากลาง)
+    for (const s of [-sideOff, sideOff]) {
       hit = raycastObstacles(ox + perpX * s, oy, oz + perpZ * s, dirX, dirZ, sideMaxD);
       if (hit) {
-        // แปลงระยะชนจากขอบข้างให้เทียบเท่าระยะศูนย์กลางแคปซูล
-        const eqDist = hit.dist + (PLAYER_RADIUS - 0.21);
+        const eqDist = hit.dist + (PLAYER_RADIUS - sideOff);
         if (eqDist < bestDist) { bestDist = eqDist; bestNx = hit.nx; bestNz = hit.nz; }
       }
     }
-    // 3) หนวดมุม ±42° ป้องกันเฉียดมุมโต๊ะ/เสา
+    // 3) หนวดมุม ±42° ป้องกันเฉียดมุมโต๊ะ/เสา/ผนังกระจก
     hit = raycastObstacles(ox, oy, oz, wLx, wLz, maxD);
     if (hit && hit.dist < bestDist) { bestDist = hit.dist; bestNx = hit.nx; bestNz = hit.nz; }
     hit = raycastObstacles(ox, oy, oz, wRx, wRz, maxD);
     if (hit && hit.dist < bestDist) { bestDist = hit.dist; bestNx = hit.nx; bestNz = hit.nz; }
+    // 4) ตรวจรอบจุดหมาย 8 ทิศทาง (กันวิ่งเฉียงเบียดขอบกระจก/มุมเสาแล้วทะลุ)
+    const tx = ox + dirX * stepDist, tz = oz + dirZ * stepDist;
+    for (let i = 0; i < 8; i++) {
+      const [rx, rz] = CAPSULE_DIRS[i];
+      if (rx * dirX + rz * dirZ < -0.2) continue;
+      hit = raycastObstacles(tx, oy, tz, rx, rz, PLAYER_RADIUS);
+      if (hit) {
+        const eqD = Math.max(0, stepDist - (PLAYER_RADIUS - hit.dist));
+        if (eqD < bestDist) { bestDist = eqD; bestNx = hit.nx; bestNz = hit.nz; }
+      }
+    }
   }
   return bestDist < Infinity ? { dist: bestDist, nx: bestNx, nz: bestNz } : null;
 }
@@ -4649,12 +4755,14 @@ function depenetrateCapsule(pos, footY) {
   }
   if (hitsCount > 0) {
     const pl = Math.hypot(pushX, pushZ);
-    const maxPush = Math.min(pl / Math.max(1, hitsCount * 0.5), 0.16);
+    const maxPush = Math.min(pl / Math.max(1, hitsCount * 0.5), 0.18);
     if (pl > 1e-5) {
-      const nx = pos.x + (pushX / pl) * maxPush;
-      const nz = pos.z + (pushZ / pl) * maxPush;
-      if (!sweepCapsule(pos.x, pos.z, footY, pushX / pl, pushZ / pl, maxPush)) {
-        pos.x = nx; pos.z = nz;
+      const dirX = pushX / pl, dirZ = pushZ / pl;
+      // ผลักออกเฉพาะหากไม่ชนกำแพงฝั่งตรงข้าม (กันติดซอกผนังบาง)
+      const oppHit = raycastObstacles(pos.x, footY + 0.90, pos.z, dirX, dirZ, maxPush + 0.08);
+      if (!oppHit) {
+        pos.x += dirX * maxPush;
+        pos.z += dirZ * maxPush;
       }
     }
   }
@@ -4830,6 +4938,9 @@ function updateWalk(dt) {
     return;
   }
 
+  const prevX = camera.position.x, prevZ = camera.position.z;
+  const prevFootY = footY;
+
   if (collide && !flyMode) {
     const moved = moveWithCollision(camera.position.x, camera.position.z, footY, moveX, moveZ);
     camera.position.x = moved.x;
@@ -4840,12 +4951,28 @@ function updateWalk(dt) {
     camera.position.z += moveZ;
   }
 
-  // ระบบกระโดด + แรงโน้มถ่วง + ตรวจชนเพดาน + ปรับระดับพื้น/ขั้นบันได (5-Point Foot Probe)
+  // ระบบกระโดด + แรงโน้มถ่วงต่อเนื่อง + ตรวจชนเพดาน + กันตกชั้นสูง (9-Point Chest-Level Probe)
   if (!flyMode && model) {
     const movedFloor = Math.hypot(camera.position.x - lastFloorCache.x, camera.position.z - lastFloorCache.z);
-    if (movedFloor > 0.08 || !isGrounded || Math.abs(fallVel) > 0.01) {
-      const probeTop = isGrounded ? footY + 0.95 : footY + 0.35;
-      const gy = groundAt(camera.position.x, camera.position.z, probeTop, true);
+    if (movedFloor > 0.06 || !isGrounded || Math.abs(fallVel) > 0.01) {
+      // ยิง Ray ลงพื้นจากระดับอก/เอว (footY + 1.25 ม.) เพื่อไม่พลาดรอยต่อแผ่นพื้น ประตูห้อง บันได หรือธรณีลิฟต์
+      const probeTop = fallVel > 0.5 ? footY + 0.85 : footY + 1.25;
+      let gy = groundAt(camera.position.x, camera.position.z, probeTop, true);
+
+      // ระบบกันร่วงทะลุพื้น/ตกขอบชั้นสูง (ชั้น 2-5): หากพื้นใหม่ดิ่งลงกะทันหัน > 1.8 ม. ขณะเดินบนชั้นสูง
+      if (isGrounded && prevFootY > 2.2 && fallVel <= 0 && (prevFootY - gy) > 1.8) {
+        const seamY = seamGroundNear(camera.position.x, camera.position.z, prevFootY);
+        if (isFinite(seamY)) {
+          // เจอรอยต่อแผ่นพื้น/ขอบประตูเล็ก ๆ: ยึดระดับพื้นชั้นเดิมไว้ไม่ให้ร่วงทะลุลงชั้น 1!
+          gy = seamY;
+        } else {
+          // เจอขอบเหวเปิดโล่งบนชั้นสูง (เช่น ช่องระเบียง/ขอบปล่อง): บล็อกการก้าวตกขอบกลับจุดปลอดภัยเดิม!
+          camera.position.x = prevX;
+          camera.position.z = prevZ;
+          gy = prevFootY;
+        }
+      }
+
       if (gy <= probeTop + 0.05) {
         lastFloorCache = { x: camera.position.x, z: camera.position.z, y: gy };
       } else {
