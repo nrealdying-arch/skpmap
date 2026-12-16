@@ -351,7 +351,7 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=15",
+      "model/structure.glb?v=16",
       "model/exterior.glb?v=13",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
@@ -536,6 +536,8 @@ window.MAP_DATA = {
       plan: "กลุ่มสาระฯ สุขศึกษาและพลศึกษา", equip: "โต๊ะพักครู อุปกรณ์กีฬา ตู้เก็บลูกบอล" },
 
     // ===== อาคาร 1: ชั้น 2 (ห้องคอมพิวเตอร์ 1–3 + ห้องเรียน ม.4) =====
+    { b: 1, f: 2, n: "1313 ห้องคอม 4", x: -55.0, z: 115.0, cx: -45.5, cz: 106.3, look: "S", w: 14, d: 35,
+      plan: "ห้องปฏิบัติการคอมพิวเตอร์ 4 (COMPUTER LABORATORY 4)", equip: "โถงทางเดินสีส้มพร้อมช่องลมและป้าย 1313 • โซน 1 พื้นลายไม้ ตู้เหล็กสีส้ม 2 ตู้ ชั้นเหล็กดำ 4 ชั้น โต๊ะทำงานยาว และประตูบานเลื่อนกระจกคู่ • โซน 2 พื้นแกรนิตโต้เงา ซุ้มสีฟ้า ผนัง TECHNOLOGY/SKP/Com4 จอโปรเจกเตอร์ และโต๊ะคอมพิวเตอร์ 4 แถวยาว 40 ชุด" },
     { b: 1, f: 2, n: "1213 ห้องคอม 3", x: -62, z: -14.8, cx: -50, cz: -14.8, look: "W", w: 15, d: 26,
       plan: "ห้องปฏิบัติการคอมพิวเตอร์", equip: "ชุดคอมพิวเตอร์นักเรียนกว่า 50 เครื่อง โต๊ะครูคอม จอโปรเจกเตอร์ เครื่องปรับอากาศ" },
     { b: 1, f: 2, n: "1212 ห้องคอม 2", x: -62, z: 12.1, cx: -50, cz: 12.1, look: "W", w: 15, d: 26,
@@ -1268,6 +1270,7 @@ async function loadRobloxModels() {
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
       buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
       buildChokularbRoom();     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
+      buildCom4Room();          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
       Promise.allSettled(customModelPromises).then(() => rebuildColliders(true));
     }
@@ -4187,6 +4190,95 @@ function buildChokularbRoom() {
 }
 
 // ==============================================================================
+// ห้องปฏิบัติการคอมพิวเตอร์ 4 (1313 COMPUTER LABORATORY 4) — ปีกซ้าย ชั้น 2 อาคารเฉลิมพระเกียรติ
+// พิกัดโถงสีส้มทางเข้า: X = -48.00, Z = 86.85 .. 135.20, Y = 8.33 .. 12.68
+// โซน 1 (ห้องเตรียมงานพื้นลายไม้): X[-62.0..-48.0], Z[100.0..109.5] (ประตูทางเข้า 1 ที่ Z=106.3)
+// ผนังสีฟ้ากราฟิกแท่งกราฟ + ประตูบานเลื่อนกระจกคู่เปิดโล่ง: Z = 109.5
+// โซน 2 (ห้องคอมพิวเตอร์หลัก 4 แถว): X[-62.0..-48.0], Z[109.5..135.2] (ประตูทางเข้า 2 ที่ Z=125.6)
+// ==============================================================================
+const com4RoomGroup = new THREE.Group();
+com4RoomGroup.name = 'Com4RoomInterior';
+scene.add(com4RoomGroup);
+
+function buildCom4Room() {
+  if (com4RoomGroup.children.length) return;
+  const anchor = new THREE.Group();
+  anchor.name = 'Com4Anchor';
+  anchor.position.set(-48.00, 8.33, 86.85);
+  com4RoomGroup.add(anchor);
+
+  const c4Loader = new GLTFLoader();
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=1', (gltf) => {
+    const rm = gltf.scene;
+    rm.name = 'Com4_SculptedGLB';
+    rm.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk  = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor  = /^DOOR_/.test(nm);
+      const isWall  = /^WALL_/.test(nm);
+      const isDeco  = /^DECO_/.test(nm);
+      const isGlass = /GlassLeaves|SlidingGlass/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isDeco ? 'deco' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !isDeco;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map) {
+          m.map.colorSpace = THREE.SRGBColorSpace;
+          if (!IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        }
+        if (isGlass) {
+          m.transparent = true;
+          m.opacity = 0.25;
+          m.roughness = 0.10;
+          m.metalness = 0.12;
+          m.depthWrite = false;
+        } else if (/Zone1SKPLogo/i.test(nm)) {
+          m.transparent = true;
+          m.alphaTest = 0.10;
+        } else if (/CeilingLEDs/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xfffaf0); m.emissiveIntensity = 2.4;
+        } else if (/WestWindowsDay/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xeef6ff); m.emissiveIntensity = 0.85;
+        } else if (/PCScreens/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x1e5c9a); m.emissiveIntensity = 0.35;
+        } else if (/ProjScreen|RoomSign|TeachingWall/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x161a24); m.emissiveIntensity = 0.14;
+        }
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
+      else if (isWall) registerObstacle(o, true);
+      else if (!isDeco) registerObstacle(o, false);
+    });
+    anchor.add(rm);
+    com4RoomGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resC4();
+  }, undefined, (err) => {
+    console.error('โหลด model/com4_interior.glb ไม่สำเร็จ:', err);
+    resC4();
+  })));
+
+  // แสงสว่างโถงสีส้ม + โซน 1 (พื้นลายไม้/ตู้ส้ม) + โซน 2 (โต๊ะคอม 4 แถว/ผนัง TECHNOLOGY)
+  for (const [lx, ly, lz, di, ni] of [
+    [ 2.8, 3.4, 18.0, 3.6,  9.5], // โถงทางเดินสีส้มหน้าประตู 1313
+    [-7.0, 3.6, 18.0, 4.4, 11.0], // โซน 1 ห้องเตรียมงาน (ตู้เหล็กสีส้ม + โต๊ะทำงาน)
+    [-7.0, 3.6, 27.5, 4.6, 11.5], // โซน 2 ช่วงต้น (หลังประตูบานเลื่อนกระจกคู่)
+    [-7.0, 3.6, 36.5, 4.6, 11.5], // โซน 2 ช่วงกลาง (โต๊ะคอม 4 แถว)
+    [-7.0, 3.6, 44.5, 4.8, 12.0], // โซน 2 หน้าชั้นเรียน (ผนังสีฟ้า TECHNOLOGY / SKP / Com4)
+  ]) {
+    const l = new THREE.PointLight(0xf6f9ff, di, 20, 1.35);
+    l.position.set(lx, ly, lz);
+    l.userData.dayIntensity = di;
+    l.userData.nightIntensity = ni;
+    anchor.add(l);
+  }
+}
+
+// ==============================================================================
 // แนวกันตกขอบระเบียงชั้น 2-5 (อาคาร 1 & 3) + แท่นกันชนศาลาหลวงพ่อ/อนุสาวรีย์ ร.5
 // ป้องกันการวิ่งหรือกระโดดข้ามราวระเบียงร่วงตกจากชั้นสูง และป้องกันการเดินทะลุแท่นอนุสาวรีย์
 // ==============================================================================
@@ -4515,6 +4607,12 @@ const NAV = { nodes: [], edges: [] };
   const prLobby = n(-62.3, fy(1, 1), 80.78, '1:1');
   const prIn = n(-62.3, fy(1, 1), 75.0, '1:1');
   e(b1[1].WC, prGate); e(prGate, prLobby); e(prLobby, prIn);
+  // เส้นทางโถงสีส้มปีกซ้ายชั้น 2 อาคาร 1 -> หน้าประตูห้องคอม 4 (1313) -> โซน 1 -> ประตูบานเลื่อนกระจก -> โซน 2
+  const c4Hall0 = n(-45.5, fy(1, 2), 86.0, '1:2');
+  const c4Door1 = n(-45.5, fy(1, 2), 106.3, '1:2');
+  const c4Zone1 = n(-55.0, fy(1, 2), 106.3, '1:2');
+  const c4Zone2 = n(-55.0, fy(1, 2), 115.0, '1:2');
+  e(b1[2].WC, c4Hall0); e(c4Hall0, c4Door1); e(c4Door1, c4Zone1); e(c4Zone1, c4Zone2);
 
   // อาคาร 3 โรงอาหาร / หอประชุม (x = -73, z = -118..-42)
   const b3 = {};
@@ -5334,12 +5432,13 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
     let p = h.object;
     while (p) {
+      if (p === com4RoomGroup) return { point: h.point, room: D.rooms3d.find(r => /ห้องคอม 4/.test(r.n)) || null, building: D.buildings.find(x => x.no === 1) };
       if (p === chokularbRoomGroup) return { point: h.point, room: D.rooms3d.find(r => r.n === 'ห้องช่อกุหลาบ') || null, building: D.buildings.find(x => x.no === 1) };
       if (p === b1EntranceGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 1) };
       if (p === b2ElevGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 2) };
