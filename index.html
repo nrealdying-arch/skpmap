@@ -352,7 +352,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=17",
-      "model/exterior.glb?v=16",
+      "model/exterior.glb?v=17",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -492,6 +492,7 @@ window.MAP_DATA = {
     { no: 20, name: "สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี", type: "building", floors: 1,
       x: 70.6, z: 189.4, w: 51.0, d: 24.4, topY: 7.4, rot: 0, pin: [14.2, 0], wall: "#f3efe6", roof: "#d98a9a", roofStyle: "gable", photo: "photo/20.jpg", desc: "สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี อาคารชั้นเดียวแฝดผนังลายไม้หลังคาสีน้ำเงิน — เดินเข้าประตูคู่จากลานหน้าสู่โถงสโมสร (ตู้ถ้วยรางวัล โต๊ะประชุม มุมรับแขก กรอบเสื้อแข่ง) และผ่านประตูม่านพีวีซีด้านหน้าเข้าห้องเปลี่ยนชุด/เก็บอุปกรณ์ (ล็อกเกอร์ รถเข็นลูกบอล กรวยซ้อม) ติดกับหอพักนักฟุตบอล (หมุด 24)" },
 
+    { no: 25, name: "ศาลาพระพุทธรูปปางมารวิชัย", type: "marker", x: -56.85, z: 145.6, topY: 8.6, photo: "photo/buddha_shrine.jpg", desc: "ศาลา 4 เสาหลังคาทรงปั้นหยาขอบคานสีฟ้า ประดิษฐานพระพุทธรูปปางมารวิชัยองค์สีงาช้างนวลห่มจีวรเฉียงสีเหลืองทอง พระเกศาขมวดสีดำ พระรัศมีเปลวเพลิงสีทอง บนฐานบัวคว่ำ-บัวหงายและฐานเขียง หน้าองค์พระมีโต๊ะบูชาไม้ กระถางธูป และแจกันทองเหลืองคู่ — เดินเข้าศาลามากราบไหว้ด้านหน้าโต๊ะบูชาได้ รอบศาลามีชุดโต๊ะม้าหิน" },
     { no: 24, name: "หอพักนักฟุตบอล", type: "marker", x: 56.4, z: 191.4, topY: 5.6, photo: "photo/20.jpg", desc: "หอพักนักฟุตบอลสโมสรสวนกุหลาบปทุม เอฟซี (ปีกอาคารสีขาวหลังคาเมทัลชีทชมพู-ฟ้า) — เดินผ่านลานหน้าเข้าห้องนั่งเล่นรวม แล้วเลี้ยวซ้ายเข้าทางเดินกลาง มีห้องนอนเตียง 2 ชั้น 7 ห้อง ห้องน้ำ-ห้องอาบน้ำ และห้องประชุมโค้ช" },
 
     { no: 21, name: "อาคารด้านเหนือ (Modern House)", type: "building", floors: 3,
@@ -1289,6 +1290,7 @@ async function loadRobloxModels() {
       buildCampusPolish();    // เพิ่มต้นไม้รอบลาน/แนวสนาม และประตูฟุตบอลให้ฉากสมบูรณ์เหมือนจริง
       buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบ และซุ้มเรือนแก้ว
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
+      buildBuddhaPavilion();  // โหลดโมเดล 3 มิติองค์พระพุทธรูปปางมารวิชัย + ฐานบัว + โต๊ะบูชา ในศาลา 4 เสาข้างอาคาร 13 (model/buddha_shrine.glb)
       buildTeacherHouse3();   // โหลดโมเดล 3 มิติบ้านพักครู 3 (model/teacher_house3.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildTeacherHouse2();   // โหลดโมเดล 3 มิติบ้านพักครู 2 (model/teacher_house2.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildTeacherHouse1();   // โหลดโมเดล 3 มิติบ้านพักครู 1 (model/teacher_house1.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
@@ -2480,6 +2482,57 @@ function buildRamaVMonument() {
   kingLight.userData.dayIntensity = 3.6;
   kingLight.userData.nightIntensity = 7.5;
   mon.add(kingLight);
+}
+
+// ---------- ศาลา 4 เสาข้างอาคาร 13: พระพุทธรูปปางมารวิชัย + ฐานบัว 2 ชั้น + ฐานเขียง + โต๊ะบูชา (model/buddha_shrine.glb) ----------
+// ศาลาเดิมใน exterior.glb: พื้น X[-59.39..-54.28] Z[141.68..149.57] y≈0.06, เพดาน (ใต้หลังคา) y=3.80, เสา 4 ต้นที่มุม
+// แผ่นผนังสีเทาเดิม (WALL_exterior_i16 #20) X[-59.57..-59.32] Z[143.36..147.94] สูง 3.5 ม. + ฐานเตี้ย X[-59.39..-57.10] ถูกซ่อน/ตัดออกแล้ว
+// องค์พระหันหน้าออกด้านหน้าศาลา (+X โลก) ฐานเขียง 1.80 x 1.20 ม. ยอดพระรัศมีสูง ~2.95 ม. (ต่ำกว่าเพดาน 3.80 ม.)
+const buddhaPavilionGroup = new THREE.Group();
+scene.add(buddhaPavilionGroup);
+function buildBuddhaPavilion() {
+  if (buddhaPavilionGroup.children.length) return;
+  const anchor = new THREE.Group();
+  anchor.name = 'BuddhaPavilionAnchor';
+  anchor.position.set(-58.40, 0.06, 145.64);
+  anchor.rotation.y = -Math.PI / 2;            // หน้าองค์พระ (-Z ท้องถิ่น) หันไป +X โลก
+  buddhaPavilionGroup.add(anchor);
+
+  const bsLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resBS) => bsLoader.load('model/buddha_shrine.glb?v=1', (gltf) => {
+    const bs = gltf.scene;
+    bs.name = 'BuddhaShrine_SculptedGLB';
+    bs.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isDeco = /^DECO_/.test(nm);
+      o.castShadow = !IS_MOBILE && !isDeco;
+      o.receiveShadow = !IS_MOBILE;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (/Glass/i.test(m.name || '')) { m.transparent = true; m.depthWrite = false; }
+        if (/RobeSaffronGold|LapGold/i.test(m.name || '') && 'emissive' in m) { m.emissive = new THREE.Color(0x3a2400); m.emissiveIntensity = 0.35; } // ให้จีวรสีทองไม่ทึบในเงาหลังคา
+        m.needsUpdate = true;
+      }
+      if (!isDeco) registerObstacle(o, false);            // องค์พระ ฐานบัว ฐานเขียง โต๊ะบูชา และพุ่มไม้ (กันเดินทะลุ)
+    });
+    anchor.add(bs);
+    buddhaPavilionGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resBS();
+  }, undefined, (err) => {
+    console.error('โหลด model/buddha_shrine.glb ไม่สำเร็จ:', err);
+    resBS();
+  })));
+
+  // ไฟวอร์มไวท์ใต้เพดานศาลาส่ององค์พระ (กลางวันเติมแสงในเงาหลังคา กลางคืนสว่างชัด)
+  for (const [lx, ly, lz, di, ni] of [[0.0, 3.55, -1.6, 2.2, 6.0], [0.0, 2.2, -2.4, 0.9, 3.0]]) {
+    const pl = new THREE.PointLight(0xffe2b0, di, 7.5, 1.6);
+    pl.position.set(lx, ly, lz);
+    pl.userData.dayIntensity = di;
+    pl.userData.nightIntensity = ni;
+    anchor.add(pl);
+  }
 }
 
 // ---------- บ้านพักครู 3 (หมุด 17) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม (ซ่อน 1,382 instance เดิม + ตัดชิ้นรวมใน exterior.glb แล้ว) ----------
@@ -4833,6 +4886,10 @@ const NAV = { nodes: [], edges: [] };
     th2Prev = land;
   }
 
+  // ศาลาพระพุทธรูป (หมุด 25): ถนนหน้าบ้านพักครู -> ปลายรั้วคานแนวนอน (X=-52.2) -> ลานโต๊ะม้าหิน -> หน้าโต๊ะบูชาในศาลา
+  const bsRoad = n(-50.5, G, 166.0, 'g'), bsGap = n(-50.5, G, 152.0, 'g'), bsFront = n(-55.6, G, 145.6, '25:1');
+  e(th2Road2, bsRoad); e(bsRoad, bsGap); e(bsGap, bsFront);
+
   // บ้านพักครู 3 (หมุด 17): ถนนหน้าบ้านพัก -> ใต้กันสาด -> ชานพักหน้าปล่องบันไดช่องลม (ชั้น 1-4) -> ระเบียงทางเดิน -> ประตูห้องพักกลาง
   const th3Road = n(-62.65, G, 174.5, 'g');
   e(th2Road2, th3Road);
@@ -5626,7 +5683,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, buddhaPavilionGroup, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -5697,7 +5754,7 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, buddhaPavilionGroup, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
@@ -5715,6 +5772,7 @@ function pickHit(e) {
         return { point: h.point, room: null, building: D.buildings.find(x => x.no === (isDormWing ? 24 : 20)) || D.buildings.find(x => x.no === 20) };
       }
       if (p === teacherHouse1Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 19) };
+      if (p === buddhaPavilionGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 25) };
       if (p === teacherHouse3Group) return { point: h.point, room: roomAt(h.point.x, h.point.y, h.point.z), building: D.buildings.find(x => x.no === 17) };
       if (p === teacherHouse2Group) return { point: h.point, room: roomAt(h.point.x, h.point.y, h.point.z), building: D.buildings.find(x => x.no === 18) };
       if (p === building8Group) return { point: h.point, room: D.rooms3d.find(r => r.b === 8) || null, building: D.buildings.find(x => x.no === 8) };
@@ -5856,7 +5914,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, buddhaPavilionGroup, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
