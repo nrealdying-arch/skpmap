@@ -352,7 +352,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=16",
-      "model/exterior.glb?v=13",
+      "model/exterior.glb?v=14",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -487,10 +487,12 @@ window.MAP_DATA = {
       x: -34.2, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
 
     { no: 19, name: "บ้านพักครู 1", type: "building", floors: 4,
-      x: 17.0, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
+      x: 17.0, z: 189.8, w: 51, d: 24.4, topY: 18.8, rot: 0, wall: "#d9d6d0", roof: "#7a3b2c", roofStyle: "gable", photo: "photo/19.jpg", desc: "อาคารบ้านพักครู 4 ชั้น ผนังคอนกรีตเปลือย หลังคากระเบื้องสีน้ำตาลแดง ชั้นล่างเป็นโรงจอดรถหลังคาสีชมพู-ฟ้า เดินขึ้นบันไดเข้าสำรวจห้องพักภายในได้" },
 
-    { no: 20, name: "หอพักนักกีฬา", type: "building", floors: 1,
-      x: 70.6, z: 189.4, w: 51.0, d: 24.4, topY: 7.4, rot: 0, wall: "#f3efe6", roof: "#d98a9a", roofStyle: "gable", photo: "photo/20.jpg", desc: "หอพักนักกีฬาฟุตบอล (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) อาคารชั้นเดียวแฝดผนังลายไม้หลังคาสีน้ำเงินและปีกหอพักหลังคาเมทัลชีทสีชมพู-ฟ้า พร้อมลานกระเบื้องและรั้วเมทัลชีทสีเทาเข้ม" },
+    { no: 20, name: "สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี", type: "building", floors: 1,
+      x: 70.6, z: 189.4, w: 51.0, d: 24.4, topY: 7.4, rot: 0, pin: [14.2, 0], wall: "#f3efe6", roof: "#d98a9a", roofStyle: "gable", photo: "photo/20.jpg", desc: "สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี อาคารชั้นเดียวแฝดผนังลายไม้หลังคาสีน้ำเงิน — เดินเข้าประตูคู่จากลานหน้าสู่โถงสโมสร (ตู้ถ้วยรางวัล โต๊ะประชุม มุมรับแขก กรอบเสื้อแข่ง) และผ่านประตูม่านพีวีซีด้านหน้าเข้าห้องเปลี่ยนชุด/เก็บอุปกรณ์ (ล็อกเกอร์ รถเข็นลูกบอล กรวยซ้อม) ติดกับหอพักนักฟุตบอล (หมุด 24)" },
+
+    { no: 24, name: "หอพักนักฟุตบอล", type: "marker", x: 56.4, z: 191.4, topY: 5.6, photo: "photo/20.jpg", desc: "หอพักนักฟุตบอลสโมสรสวนกุหลาบปทุม เอฟซี (ปีกอาคารสีขาวหลังคาเมทัลชีทชมพู-ฟ้า) — เดินผ่านลานหน้าเข้าห้องนั่งเล่นรวม แล้วเลี้ยวซ้ายเข้าทางเดินกลาง มีห้องนอนเตียง 2 ชั้น 7 ห้อง ห้องน้ำ-ห้องอาบน้ำ และห้องประชุมโค้ช" },
 
     { no: 21, name: "อาคารด้านเหนือ (Modern House)", type: "building", floors: 3,
       x: -87.2, z: -250.5, w: 31.6, d: 31.5, topY: 11.0, rot: 0, wall: "#f4f4f4", roof: "#a8432f", roofStyle: "gable", photo: "", desc: "อาคารบริเวณทิศเหนือของโรงเรียน" }
@@ -537,7 +539,7 @@ window.MAP_DATA = {
 
     // ===== อาคาร 1: ชั้น 2 (ห้องคอมพิวเตอร์ 1–3 + ห้องเรียน ม.4) =====
     { b: 1, f: 2, n: "1313 ห้องคอม 4", x: -55.0, z: 115.0, cx: -45.5, cz: 106.3, look: "S", w: 14, d: 35,
-      plan: "ห้องปฏิบัติการคอมพิวเตอร์ 4 (COMPUTER LABORATORY 4)", equip: "โถงทางเดินสีส้มพร้อมช่องลมและป้าย 1313 • โซน 1 พื้นลายไม้ ตู้เหล็กสีส้ม 2 ตู้ ชั้นเหล็กดำ 4 ชั้น โต๊ะทำงานยาว และประตูบานเลื่อนกระจกคู่ • โซน 2 พื้นแกรนิตโต้เงา ซุ้มสีฟ้า ผนัง TECHNOLOGY/SKP/Com4 จอโปรเจกเตอร์ และโต๊ะคอมพิวเตอร์ 4 แถวยาว 40 ชุด" },
+      plan: "ห้องปฏิบัติการคอมพิวเตอร์ 4 (COMPUTER LABORATORY 4)", equip: "โถงทางเดินสีส้มพร้อมช่องลมและป้าย 1313 • ห้องใหญ่ด้านหน้า (ติดโถงทางเดิน เข้าทางประตู 1 ข้างป้าย 1313): พื้นแกรนิตโต้เงา ซุ้มสีฟ้า ผนัง TECHNOLOGY/SKP/Com4 จอโปรเจกเตอร์ และโต๊ะคอมพิวเตอร์ 4 แถวยาว 40 ชุด • ประตูบานเลื่อนกระจกคู่ • ห้องเล็กด้านหลัง (ประตู 2): พื้นลายไม้ ตู้เหล็กสีส้ม 2 ตู้ ชั้นเหล็กดำ 4 ชั้น และโต๊ะทำงานยาว" },
     { b: 1, f: 2, n: "1213 ห้องคอม 3", x: -62, z: -14.8, cx: -50, cz: -14.8, look: "W", w: 15, d: 26,
       plan: "ห้องปฏิบัติการคอมพิวเตอร์", equip: "ชุดคอมพิวเตอร์นักเรียนกว่า 50 เครื่อง โต๊ะครูคอม จอโปรเจกเตอร์ เครื่องปรับอากาศ" },
     { b: 1, f: 2, n: "1212 ห้องคอม 2", x: -62, z: 12.1, cx: -50, cz: 12.1, look: "W", w: 15, d: 26,
@@ -699,7 +701,13 @@ try {
         if (def.photo) b.photo = def.photo;
         if (typeof def.topY === 'number') b.topY = def.topY;
         b.x = def.x; b.z = def.z; b.floors = def.floors; b.desc = def.desc; b.name = def.name;
+        if (def.pin) b.pin = def.pin;
       }
+    }
+    // เติมอาคาร/หมุดใหม่จากค่าเริ่มต้นที่ยังไม่มีในร่างเดิม (เช่น หมุด 24 หอพักนักฟุตบอล)
+    const draftNos = new Set(draftB.map(b => String(b.no)));
+    for (const def of (window.MAP_DATA.buildings || [])) {
+      if (!draftNos.has(String(def.no))) draftB.push(JSON.parse(JSON.stringify(def)));
     }
     D.buildings = draftB;
     usingDraft = true;
@@ -1260,6 +1268,7 @@ async function loadRobloxModels() {
       buildCampusPolish();    // เพิ่มต้นไม้รอบลาน/แนวสนาม และประตูฟุตบอลให้ฉากสมบูรณ์เหมือนจริง
       buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบ และซุ้มเรือนแก้ว
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
+      buildTeacherHouse1();   // โหลดโมเดล 3 มิติบ้านพักครู 1 (model/teacher_house1.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
       buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
       buildPRLobby();         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
@@ -2449,6 +2458,65 @@ function buildRamaVMonument() {
   mon.add(kingLight);
 }
 
+// ---------- บ้านพักครู 1 (หมุด 19) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม (ซ่อนชิ้นส่วนเดิมใน exterior.glb แล้ว) ----------
+const teacherHouse1Group = new THREE.Group();
+scene.add(teacherHouse1Group);
+function buildTeacherHouse1() {
+  if (teacherHouse1Group.children.length) return;
+  // พื้นที่อาคาร 19 เดิมใน exterior.glb: X:[-8.0..42.1] (cx=17.0), Z:[177.8..201.5], พื้นดิน y≈-0.23m
+  // ด้านหน้าโมเดล (โรงจอดรถ/บันได) อยู่ฝั่ง -Z หันออกถนนเดียวกับหอพักนักกีฬา (หมุด 20)
+  const anchor = new THREE.Group();
+  anchor.name = 'TeacherHouse1Anchor';
+  anchor.position.set(17.0, -0.23, 189.8);
+  teacherHouse1Group.add(anchor);
+
+  const thLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resTH) => thLoader.load('model/teacher_house1.glb?v=1', (gltf) => {
+    const th = gltf.scene;
+    th.name = 'TeacherHouse1_SculptedGLB';
+    th.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /WindowGlass/i.test(nm);
+      const isLED = /CeilingLEDs/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !isLED;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.depthWrite = false; }
+        if (isLED && 'emissive' in m) { m.emissive = new THREE.Color(0xfffbe8); m.emissiveIntensity = 1.2; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
+      else if (isWall) { if (!/RoofTiles|RoofSoffit/i.test(nm)) registerObstacle(o, true); }
+      else if (!/^DECO_/.test(nm)) registerObstacle(o, false);
+    });
+    anchor.add(th);
+    teacherHouse1Group.updateMatrixWorld(true);
+    rebuildColliders();
+    resTH();
+  }, undefined, (err) => {
+    console.error('โหลด model/teacher_house1.glb ไม่สำเร็จ:', err);
+    resTH();
+  })));
+
+  // ไฟโรงจอดรถและระเบียงด้านหน้า (สว่างเฉพาะกลางคืน)
+  // (ใช้ไฟเพียง 2 ดวงเพื่อไม่ให้หนักเครื่องมือถือ ส่วนไฟเพดานจริงใช้วัสดุเรืองแสง CeilingLEDs)
+  for (const [lx, ly, lz] of [[-8.0, 2.9, -10.6], [8.0, 9.0, -10.2]]) {
+    const pl = new THREE.PointLight(0xfff3dc, 0.0, 24, 1.4);
+    pl.position.set(lx, ly, lz);
+    pl.userData.dayIntensity = 0.0;
+    pl.userData.nightIntensity = 10.0;
+    anchor.add(pl);
+  }
+}
+
 // ---------- หอพักนักกีฬา (หมุด 20: สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม ----------
 const dorm20Group = new THREE.Group();
 scene.add(dorm20Group);
@@ -2462,7 +2530,7 @@ function buildAthletesDorm20() {
   dorm20Group.add(anchor);
 
   const dormLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resDorm) => dormLoader.load('model/dorm20.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resDorm) => dormLoader.load('model/dorm20.glb?v=3', (gltf) => {
     const dorm = gltf.scene;
     dorm.name = 'AthletesDorm20_SculptedGLB';
     dorm.traverse(o => {
@@ -2471,9 +2539,11 @@ function buildAthletesDorm20() {
       const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
       const isDoor = /^DOOR_/.test(nm);
       const isWall = /^WALL_/.test(nm);
+      const isDeco = /^DECO_/.test(nm);                       // ไฟเพดาน LED (ไม่กันชน)
+      const isSeeThru = /CabinetGlass|PVCStrips/i.test(nm);  // กระจกตู้ถ้วยรางวัล / ม่านริ้วพีวีซีใส
       o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
-      o.castShadow = !IS_MOBILE && !isWalk;
-      o.receiveShadow = !IS_MOBILE;
+      o.castShadow = !IS_MOBILE && !isWalk && !isDeco && !isSeeThru;
+      o.receiveShadow = !IS_MOBILE && !isSeeThru;
       for (const m of [].concat(o.material)) {
         m.side = THREE.DoubleSide;
         if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -2481,10 +2551,11 @@ function buildAthletesDorm20() {
           m.emissive = new THREE.Color(0x201c1a);
           m.emissiveIntensity = 0.24;
         }
+        if (isSeeThru) { m.transparent = true; m.depthWrite = false; }
         m.needsUpdate = true;
       }
       if (isWalk) registerWalkable(o);
-      else if (isDoor) doorMeshes.push(o);
+      else if (isDoor || isDeco) { if (isDoor) doorMeshes.push(o); }
       else if (isWall) registerObstacle(o, true);
       else registerObstacle(o, false);
     });
@@ -2510,6 +2581,15 @@ function buildAthletesDorm20() {
     pl.userData.dayIntensity = 0.0;
     pl.userData.nightIntensity = 9.0;
     anchor.add(pl);
+  }
+
+  // ไฟภายใน: หอพักนักฟุตบอล (ทางเดินกลาง), ห้องนั่งเล่นรวม, โถงสโมสร (ถ้วยรางวัล) และห้องเปลี่ยนชุด
+  for (const [lx, ly, lz, di, ni] of [[-14.0, 3.3, 1.0, 2.6, 6.5], [0.1, 3.3, 7.5, 2.4, 6.0], [8.5, 3.6, 0.0, 3.0, 7.0], [19.9, 3.6, 1.0, 3.0, 7.0]]) {
+    const il = new THREE.PointLight(0xfff6e4, di, 16, 1.4);
+    il.position.set(lx, ly, lz);
+    il.userData.dayIntensity = di;
+    il.userData.nightIntensity = ni;
+    anchor.add(il);
   }
 }
 
@@ -4192,9 +4272,10 @@ function buildChokularbRoom() {
 // ==============================================================================
 // ห้องปฏิบัติการคอมพิวเตอร์ 4 (1313 COMPUTER LABORATORY 4) — ปีกซ้าย ชั้น 2 อาคารเฉลิมพระเกียรติ
 // พิกัดโถงสีส้มทางเข้า: X = -48.00, Z = 86.85 .. 135.20, Y = 8.33 .. 12.68
-// โซน 1 (ห้องเตรียมงานพื้นลายไม้): X[-62.0..-48.0], Z[100.0..109.5] (ประตูทางเข้า 1 ที่ Z=106.3)
-// ผนังสีฟ้ากราฟิกแท่งกราฟ + ประตูบานเลื่อนกระจกคู่เปิดโล่ง: Z = 109.5
-// โซน 2 (ห้องคอมพิวเตอร์หลัก 4 แถว): X[-62.0..-48.0], Z[109.5..135.2] (ประตูทางเข้า 2 ที่ Z=125.6)
+// (สลับตำแหน่งแล้ว) ห้องใหญ่ = ห้องคอมพิวเตอร์หลัก 4 แถว อยู่ด้านหน้าติดโถงทางเดินฝั่งที่เดินมาถึงก่อน:
+//   X[-62.0..-48.0], Z[100.0..125.7] (ประตูทางเข้า 1 ที่ Z=106.3 ข้างป้าย 1313, ผนัง TECHNOLOGY/จอโปรเจกเตอร์ที่ Z=100.0)
+// ผนังสีฟ้ากราฟิกแท่งกราฟ + ประตูบานเลื่อนกระจกคู่เปิดโล่ง: Z = 125.7
+// ห้องเล็ก = ห้องเตรียมงานพื้นลายไม้ (ตู้เหล็กสีส้ม/โต๊ะทำงาน) อยู่ด้านหลัง: X[-62.0..-48.0], Z[125.7..135.2] (ประตูทางเข้า 2 ที่ Z=132.2)
 // ==============================================================================
 const com4RoomGroup = new THREE.Group();
 com4RoomGroup.name = 'Com4RoomInterior';
@@ -4208,7 +4289,7 @@ function buildCom4Room() {
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=2', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
@@ -4265,10 +4346,10 @@ function buildCom4Room() {
   // แสงสว่างโถงสีส้ม + โซน 1 (พื้นลายไม้/ตู้ส้ม) + โซน 2 (โต๊ะคอม 4 แถว/ผนัง TECHNOLOGY)
   for (const [lx, ly, lz, di, ni] of [
     [ 2.8, 3.4, 18.0, 3.6,  9.5], // โถงทางเดินสีส้มหน้าประตู 1313
-    [-7.0, 3.6, 18.0, 4.4, 11.0], // โซน 1 ห้องเตรียมงาน (ตู้เหล็กสีส้ม + โต๊ะทำงาน)
-    [-7.0, 3.6, 27.5, 4.6, 11.5], // โซน 2 ช่วงต้น (หลังประตูบานเลื่อนกระจกคู่)
-    [-7.0, 3.6, 36.5, 4.6, 11.5], // โซน 2 ช่วงกลาง (โต๊ะคอม 4 แถว)
-    [-7.0, 3.6, 44.5, 4.8, 12.0], // โซน 2 หน้าชั้นเรียน (ผนังสีฟ้า TECHNOLOGY / SKP / Com4)
+    [-7.0, 3.6, 18.0, 4.8, 12.0], // ห้องใหญ่ หน้าชั้นเรียน (ผนังสีฟ้า TECHNOLOGY / SKP / Com4)
+    [-7.0, 3.6, 27.5, 4.6, 11.5], // ห้องใหญ่ ช่วงกลาง (โต๊ะคอม 4 แถว)
+    [-7.0, 3.6, 36.5, 4.6, 11.5], // ห้องใหญ่ ช่วงท้าย (หน้าประตูบานเลื่อนกระจกคู่)
+    [-7.0, 3.6, 44.5, 4.4, 11.0], // ห้องเล็กด้านหลัง ห้องเตรียมงาน (ตู้เหล็กสีส้ม + โต๊ะทำงาน)
   ]) {
     const l = new THREE.PointLight(0xf6f9ff, di, 20, 1.35);
     l.position.set(lx, ly, lz);
@@ -4607,12 +4688,14 @@ const NAV = { nodes: [], edges: [] };
   const prLobby = n(-62.3, fy(1, 1), 80.78, '1:1');
   const prIn = n(-62.3, fy(1, 1), 75.0, '1:1');
   e(b1[1].WC, prGate); e(prGate, prLobby); e(prLobby, prIn);
-  // เส้นทางโถงสีส้มปีกซ้ายชั้น 2 อาคาร 1 -> หน้าประตูห้องคอม 4 (1313) -> โซน 1 -> ประตูบานเลื่อนกระจก -> โซน 2
+  // เส้นทางโถงสีส้มปีกซ้ายชั้น 2 อาคาร 1 -> หน้าประตูห้องคอม 4 (1313) -> ห้องใหญ่ (โต๊ะคอม 4 แถว) -> ประตูบานเลื่อนกระจก -> ห้องเล็กด้านหลัง
   const c4Hall0 = n(-45.5, fy(1, 2), 86.0, '1:2');
   const c4Door1 = n(-45.5, fy(1, 2), 106.3, '1:2');
-  const c4Zone1 = n(-55.0, fy(1, 2), 106.3, '1:2');
-  const c4Zone2 = n(-55.0, fy(1, 2), 115.0, '1:2');
-  e(b1[2].WC, c4Hall0); e(c4Hall0, c4Door1); e(c4Door1, c4Zone1); e(c4Zone1, c4Zone2);
+  const c4In    = n(-50.5, fy(1, 2), 106.3, '1:2'); // เข้าประตู 1 แล้วเดินในช่องระหว่างแถวโต๊ะชิดผนัง
+  const c4Front = n(-50.5, fy(1, 2), 102.6, '1:2'); // ลานหน้าชั้นเรียน (หน้าผนัง TECHNOLOGY)
+  const c4Zone1 = n(-55.0, fy(1, 2), 102.6, '1:2'); // ทางเดินกลางห้องใหญ่
+  const c4Zone2 = n(-55.0, fy(1, 2), 130.4, '1:2'); // ผ่านประตูบานเลื่อนกระจกเข้าห้องเล็กด้านหลัง
+  e(b1[2].WC, c4Hall0); e(c4Hall0, c4Door1); e(c4Door1, c4In); e(c4In, c4Front); e(c4Front, c4Zone1); e(c4Zone1, c4Zone2);
 
   // อาคาร 3 โรงอาหาร / หอประชุม (x = -73, z = -118..-42)
   const b3 = {};
@@ -5361,7 +5444,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -5432,7 +5515,7 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
@@ -5444,7 +5527,12 @@ function pickHit(e) {
       if (p === b2ElevGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 2) };
       if (p === buddhaShrineGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 10) };
       if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
-      if (p === dorm20Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 20) };
+      if (p === dorm20Group) {
+        // ปีกหอพักสีขาว (ฝั่งตะวันตกของจุดยึด x < -3.4 ม.) = หมุด 24 หอพักนักฟุตบอล, ส่วนที่เหลือ = สโมสรฟุตบอล (หมุด 20)
+        const isDormWing = h.point.x < 70.63 - 3.4;
+        return { point: h.point, room: null, building: D.buildings.find(x => x.no === (isDormWing ? 24 : 20)) || D.buildings.find(x => x.no === 20) };
+      }
+      if (p === teacherHouse1Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 19) };
       if (p === building8Group) return { point: h.point, room: D.rooms3d.find(r => r.b === 8) || null, building: D.buildings.find(x => x.no === 8) };
       if (p === building13Group) {
         const r13 = h.point.z >= 125.34
@@ -5584,7 +5672,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, teacherHouse1Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
