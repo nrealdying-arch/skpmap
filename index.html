@@ -4492,7 +4492,7 @@ function buildCom4Room() {
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=3', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
@@ -4550,6 +4550,7 @@ function buildCom4Room() {
   for (const [lx, ly, lz, di, ni] of [
     [ 2.8, 3.4, 18.0, 3.6,  9.5], // โถงทางเดินสีส้มหน้าประตู 1313
     [-7.0, 3.6, 18.0, 4.8, 12.0], // ห้องใหญ่ หน้าชั้นเรียน (ผนังสีฟ้า TECHNOLOGY / SKP / Com4)
+    [-12.2, 2.9, 16.2, 2.2, 5.0], // ชุดโต๊ะคอมพิวเตอร์คุณครู หน้าชั้นเรียนฝั่งซ้าย (ใกล้หน้าต่าง ใต้โลโก้ SKP)
     [-7.0, 3.6, 27.5, 4.6, 11.5], // ห้องใหญ่ ช่วงกลาง (โต๊ะคอม 4 แถว)
     [-7.0, 3.6, 36.5, 4.6, 11.5], // ห้องใหญ่ ช่วงท้าย (หน้าประตูบานเลื่อนกระจกคู่)
     [-7.0, 3.6, 44.5, 4.4, 11.0], // ห้องเล็กด้านหลัง ห้องเตรียมงาน (ตู้เหล็กสีส้ม + โต๊ะทำงาน)
