@@ -3827,54 +3827,146 @@ function buildBuilding1Elevator() {
     }
   }
 
-  // 4) ห้องโดยสารลิฟต์ 3 มิติ (Elevator Cabin) พร้อมพื้นแกรนิต ผนังสเตนเลส-ไม้ กระจกเงา ราวจับ ไฟเพดาน และแผงปุ่ม 1-5
+  // 4) ห้องโดยสารลิฟต์ 3 มิติ (Elevator Cabin) ตามรูปถ่าย/วิดีโอจริง: พื้นลายไม้ ผนังสเตนเลส-ลายไม้อ่อน กระจกเงา บอร์ดก๊อก CCTV ราวจับ ไฟดาวน์ไลท์ และแผง COP 1-5
   const cabin = new THREE.Group();
   cabin.name = 'B1_ElevatorCabin';
   cabin.position.set(0, b1Elev.cabinY, 0);
   b1ElevGroup.add(cabin);
   b1Elev.cabinGroup = cabin;
 
-  const cabFloorMat = new THREE.MeshStandardMaterial({ color: 0x3a404a, roughness: 0.45, metalness: 0.12 });
-  const cabSteelMat = new THREE.MeshStandardMaterial({ color: 0xc5cdd6, metalness: 0.62, roughness: 0.30, side: THREE.DoubleSide });
-  const cabWoodMat  = new THREE.MeshStandardMaterial({ color: 0x8a6142, roughness: 0.58, metalness: 0.06 });
-  const cabMirrorMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.88, roughness: 0.08 });
-  const cabRailMat  = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, metalness: 0.85, roughness: 0.18 });
-  const cabCeilMat  = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
-  const cabLedMat   = new THREE.MeshBasicMaterial({ color: 0xf8fbff });
+  // ---------- วัสดุภายในห้องโดยสาร ตามรูปถ่ายจริง/วิดีโอ: สเตนเลสแฮร์ไลน์ + แผ่นลายไม้โทนอ่อนคาดคิ้วโลหะ + กระจกเงาผนังหลัง ----------
+  const mkCanvasTex = (w, h, draw, rep = [1, 1]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); return t;
+  };
+  const lightWoodTex = mkCanvasTex(256, 512, (g, w, h) => {   // ลายไม้โทนครีม-เทาอ่อน (แผ่นลามิเนตผนังลิฟต์)
+    g.fillStyle = '#d9ccb4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const x = Math.random() * w, v = 170 + Math.random() * 50;
+      g.strokeStyle = `rgba(${v},${v - 14},${v - 34},${0.18 + Math.random() * 0.25})`; g.lineWidth = 0.5 + Math.random() * 1.6;
+      g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= h; y += 32) g.lineTo(x + Math.sin(y * 0.02 + i) * 2.5, y); g.stroke();
+    }
+  });
+  const floorWoodTex = mkCanvasTex(512, 512, (g, w, h) => {    // พื้นลายไม้น้ำตาลอบอุ่น + แผ่นรองพื้นสีอ่อนกลางห้อง (รอยสึกตามรูปจริง)
+    g.fillStyle = '#9a6a3e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 520; i++) {
+      const x = Math.random() * w, v = 110 + Math.random() * 60;
+      g.strokeStyle = `rgba(${v + 30},${v},${v - 40},0.35)`; g.lineWidth = 0.6 + Math.random() * 1.4;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (Math.random() - 0.5) * 4, h); g.stroke();
+    }
+    const gr = g.createRadialGradient(w / 2, h * 0.55, 20, w / 2, h * 0.55, w * 0.42);
+    gr.addColorStop(0, 'rgba(232,226,214,0.92)'); gr.addColorStop(0.75, 'rgba(225,215,198,0.65)'); gr.addColorStop(1, 'rgba(225,215,198,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 140; i++) { g.strokeStyle = 'rgba(150,110,70,0.25)'; g.lineWidth = 1; const x = Math.random() * w; g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x, h * 0.9); g.stroke(); }
+  });
+  const corkTex = mkCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#b68a57'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = 120 + Math.random() * 90; g.fillStyle = `rgba(${v + 30},${v},${v - 50},0.55)`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.5, 1 + Math.random() * 2.5); }
+  }, [2, 3]);
+  const welcomeTex = mkCanvasTex(512, 200, (g, w, h) => {    // ป้าย ">>> ยินดีต้อนรับ <<<" + ชื่อโรงเรียน
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1a2140'); gr.addColorStop(1, '#2b1f4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#c86bff'; g.lineWidth = 4; g.strokeRect(14, 30, 70, 130); g.strokeStyle = '#ff6fd8'; g.strokeRect(w - 84, 30, 70, 130);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = 'bold 64px "Leelawadee UI", Tahoma, "Noto Sans Thai", sans-serif';
+    g.fillText('>>> ยินดีต้อนรับ <<<', w / 2, 112);
+    g.font = '24px "Leelawadee UI", Tahoma, "Noto Sans Thai", sans-serif'; g.fillStyle = '#e6e9ff';
+    g.fillText('โรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี', w / 2, 160);
+  });
+  const noticeTex = mkCanvasTex(256, 340, (g, w, h) => {      // ประกาศ/ป้ายข้อมูลลิฟต์ติดผนัง
+    g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d3f91'; g.fillRect(0, 0, w, 36);
+    g.fillStyle = '#333'; for (let y = 56; y < h - 20; y += 18) g.fillRect(16, y, w - 32 - (y % 3) * 30, 6);
+    g.fillStyle = '#c62828'; g.fillRect(16, h - 60, 70, 40);
+  });
+  const cabFloorMat = new THREE.MeshStandardMaterial({ map: floorWoodTex, roughness: 0.55, metalness: 0.02 });
+  const cabSteelMat = new THREE.MeshStandardMaterial({ map: brushTex, color: 0xffffff, metalness: 0.74, roughness: 0.26, side: THREE.DoubleSide });
+  const cabWoodMat  = new THREE.MeshStandardMaterial({ map: lightWoodTex, roughness: 0.55, metalness: 0.02 });
+  const cabMirrorMat = new THREE.MeshStandardMaterial({ color: 0xe8eef2, metalness: 1.0, roughness: 0.03, envMapIntensity: 1.4 });
+  const cabRailMat  = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, metalness: 0.88, roughness: 0.16 });
+  const cabTrimMat  = new THREE.MeshStandardMaterial({ color: 0xd9dee3, metalness: 0.9, roughness: 0.12 });
+  const cabCeilMat  = new THREE.MeshStandardMaterial({ map: brushTex, color: 0xdfe3e7, metalness: 0.7, roughness: 0.3 });
+  const cabLedMat   = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
+  const corkMat = new THREE.MeshStandardMaterial({ map: corkTex, roughness: 0.95 });
+  const welcomeMat = new THREE.MeshStandardMaterial({ map: welcomeTex, roughness: 0.4, emissive: 0x222222, emissiveMap: welcomeTex, emissiveIntensity: 0.35 });
+  const noticeMat = new THREE.MeshStandardMaterial({ map: noticeTex, roughness: 0.6 });
+  const darkGlassMat = new THREE.MeshStandardMaterial({ color: 0x0b0d10, metalness: 0.4, roughness: 0.12 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.35 });
 
   // พื้นห้องโดยสาร (เพิ่มเข้า walkableMeshes เพื่อให้เดินยืนในห้องโดยสารได้ทุกชั้นอย่างมั่นคง และยกสูง 8 มม. กัน z-fighting ตรงธรณีประตู)
   const cabFloor = addBox(cabin, -69.78, -67.52, -0.08, 0.008, 86.72, 89.20, cabFloorMat, 'walk');
   cabFloor.name = 'WALK_FLOOR_B1_ElevCabin';
 
-  // ผนังห้องโดยสาร 3 ด้าน + เพดาน + แผงไฟ LED
+  // ผนังห้องโดยสาร 3 ด้าน (สเตนเลสแฮร์ไลน์) + เพดานสเตนเลส
   addBox(cabin, -69.78, -69.70, 0.0, 2.82, 86.84, 89.20, cabSteelMat, 'cabinVisual');
   addBox(cabin, -67.60, -67.52, 0.0, 2.82, 86.84, 89.20, cabSteelMat, 'cabinVisual');
   addBox(cabin, -69.78, -67.52, 0.0, 2.82, 89.12, 89.20, cabSteelMat, 'cabinVisual');
   addBox(cabin, -69.78, -67.52, 2.78, 2.88, 86.84, 89.20, cabCeilMat, 'cabinVisual');
-  // แผงไฟส่องสว่างบนเพดานห้องโดยสาร
-  addBox(cabin, -69.42, -67.88, 2.74, 2.78, 87.22, 88.82, cabLedMat, 'cabinVisual');
-  // ผนังไม้ตกแต่งท่อนล่างด้านข้างและหลัง + กระจกเงาบานใหญ่ผนังหลัง
-  addBox(cabin, -69.69, -69.65, 0.02, 0.96, 86.98, 89.08, cabWoodMat, 'cabinVisual');
-  addBox(cabin, -67.65, -67.61, 0.02, 0.96, 86.98, 89.08, cabWoodMat, 'cabinVisual');
-  addBox(cabin, -69.64, -67.66, 0.02, 0.96, 89.08, 89.12, cabWoodMat, 'cabinVisual');
-  addBox(cabin, -69.42, -67.88, 1.04, 2.48, 89.07, 89.11, cabMirrorMat, 'cabinVisual');
-  // ราวจับสเตนเลส 3 ด้าน
-  const railBack = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.88, 12), cabRailMat);
-  railBack.rotation.z = Math.PI * 0.5; railBack.position.set(-68.65, 0.96, 88.98); cabin.add(railBack);
-  for (const rx of [-69.56, -67.74]) {
-    const rSide = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.86, 12), cabRailMat);
-    rSide.rotation.x = Math.PI * 0.5; rSide.position.set(rx, 0.96, 88.02); cabin.add(rSide);
+  addBox(cabin, -69.70, -67.60, 0.0, 0.08, 86.84, 89.12, cabTrimMat, 'cabinVisual');            // บัวเชิงสเตนเลส
+  // ดาวน์ไลท์กลม 4 ดวง + ช่องระบายอากาศบนเพดาน
+  for (const [lx, lz] of [[-69.10, 87.45], [-68.20, 87.45], [-69.10, 88.55], [-68.20, 88.55]]) {
+    const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 16), cabLedMat);
+    dl.position.set(lx, 2.775, lz); cabin.add(dl);
   }
-  // แผงปุ่มกดชั้น 1-5 ภายในห้องโดยสาร (COP บนผนังด้านขวามือเมื่อยืนในลิฟต์หันหน้าออกประตู = ผนัง +X ติดกรอบประตู)
-  const copBack = addBox(cabin, -67.67, -67.60, 0.98, 1.86, 87.10, 87.48, callBoxMat, 'cabinVisual');
-  const copLed = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.11), ledMat);
-  copLed.position.set(-67.685, 1.74, 87.29); copLed.rotation.y = -Math.PI * 0.5; cabin.add(copLed);
+  addBox(cabin, -68.95, -68.35, 2.772, 2.78, 88.98, 89.06, darkGlassMat, 'cabinVisual');
+  // ผนังข้างทั้ง 2 ด้าน: แผ่นลายไม้โทนอ่อน 3 แผ่นเรียงแนวตั้ง คั่นด้วยคิ้วโลหะเงินแนวนอน (ช่วงกลางผนัง)
+  const sidePanels = (xIn, sgn, z0, z1, skip) => {
+    for (const [y0, y1] of [[0.10, 0.95], [1.00, 1.85], [1.90, 2.72]]) {
+      if (skip && skip(y0, y1)) continue;
+      addBox(cabin, Math.min(xIn, xIn + sgn * 0.012), Math.max(xIn, xIn + sgn * 0.012), y0, y1, z0, z1, cabWoodMat, 'cabinVisual');
+    }
+    for (const y of [0.95, 1.85]) addBox(cabin, Math.min(xIn, xIn + sgn * 0.018), Math.max(xIn, xIn + sgn * 0.018), y, y + 0.05, z0 - 0.02, z1 + 0.02, cabTrimMat, 'cabinVisual');
+    addBox(cabin, Math.min(xIn, xIn + sgn * 0.018), Math.max(xIn, xIn + sgn * 0.018), 0.10, 2.72, z0 - 0.025, z0, cabTrimMat, 'cabinVisual');
+    addBox(cabin, Math.min(xIn, xIn + sgn * 0.018), Math.max(xIn, xIn + sgn * 0.018), 0.10, 2.72, z1, z1 + 0.025, cabTrimMat, 'cabinVisual');
+  };
+  sidePanels(-67.60, -1, 87.68, 88.86);                                         // ผนังขวา (ฝั่ง COP)
+  sidePanels(-69.70, 1, 87.40, 88.86, (y0, y1) => y0 > 0.9 && y1 < 1.9);          // ผนังซ้าย: ช่วงกลางเป็นบอร์ดไม้ก๊อก
+  // บอร์ดไม้ก๊อกกรอบสเตนเลส + ป้าย ">>> ยินดีต้อนรับ <<<" (ผนังซ้ายเมื่อหันหน้าออกประตู)
+  addBox(cabin, -69.69, -69.675, 1.02, 1.83, 87.52, 88.74, corkMat, 'cabinVisual');
+  for (const [y0, y1, z0, z1] of [[0.99, 1.03, 87.48, 88.78], [1.82, 1.86, 87.48, 88.78], [0.99, 1.86, 87.48, 87.52], [0.99, 1.86, 88.74, 88.78]]) {
+    addBox(cabin, -69.69, -69.655, y0, y1, z0, z1, cabTrimMat, 'cabinVisual');
+  }
+  const welcome = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.24), welcomeMat);
+  welcome.position.set(-69.672, 1.64, 88.13); welcome.rotation.y = Math.PI * 0.5; cabin.add(welcome);
+  // ผนังหลัง: แผ่นลายไม้ท่อนล่าง 2 แผ่น + คิ้วโลหะ + กระจกเงาบานใหญ่เหนือราวจับ
+  addBox(cabin, -69.42, -67.88, 0.10, 0.52, 89.10, 89.12, cabWoodMat, 'cabinVisual');
+  addBox(cabin, -69.42, -67.88, 0.56, 0.98, 89.10, 89.12, cabWoodMat, 'cabinVisual');
+  addBox(cabin, -69.44, -67.86, 0.52, 0.56, 89.095, 89.12, cabTrimMat, 'cabinVisual');
+  addBox(cabin, -69.40, -67.90, 1.06, 2.62, 89.10, 89.115, cabMirrorMat, 'cabinVisual');
+  addBox(cabin, -69.42, -67.88, 2.62, 2.65, 89.095, 89.12, cabTrimMat, 'cabinVisual');
+  // ราวจับสเตนเลสแบนทรงโค้ง (Flat Oval Handrail) 3 ด้าน สูง 0.93 ม.
+  const railY = 0.93;
+  addBox(cabin, -69.36, -67.94, railY - 0.035, railY + 0.035, 88.99, 89.015, cabRailMat, 'cabinVisual');
+  for (const ex of [-69.36, -67.94]) addBox(cabin, Math.min(ex, ex + (ex < -68.6 ? -0.03 : 0.03)), Math.max(ex, ex + (ex < -68.6 ? -0.03 : 0.03)), railY - 0.035, railY + 0.035, 89.0, 89.10, cabRailMat, 'cabinVisual');
+  for (const [xr, xw] of [[-69.585, -69.70], [-67.715, -67.60]]) {
+    addBox(cabin, Math.min(xr, xr + 0.025), Math.max(xr, xr + 0.025), railY - 0.035, railY + 0.035, 87.75, 88.80, cabRailMat, 'cabinVisual');
+    for (const zz of [87.75, 88.80]) addBox(cabin, Math.min(xr, xw), Math.max(xr, xw), railY - 0.03, railY + 0.03, zz - 0.012, zz + 0.012, cabRailMat, 'cabinVisual');
+  }
+  // กล้องวงจรปิดโดมสีขาว มุมเพดานด้านหลัง-ซ้าย
+  const camBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 16), domeMat);
+  camBase.position.set(-69.52, 2.765, 88.94); cabin.add(camBase);
+  const camDome = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
+  camDome.rotation.x = Math.PI; camDome.position.set(-69.52, 2.755, 88.94); cabin.add(camDome);
+  const camLens = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), darkGlassMat);
+  camLens.position.set(-69.50, 2.715, 88.92); cabin.add(camLens);
+
+  // แผงควบคุมลิฟต์ (COP) แนวตั้งสเตนเลสสูงเกือบเต็มผนัง บนผนังด้านขวามือเมื่อหันหน้าออกประตู (ผนัง +X ติดกรอบประตู)
+  //   จอแสดงชั้นแก้วดำ + ป้ายรุ่น/พิกัดน้ำหนัก + ช่องลำโพง + ปุ่มฉุกเฉิน + ปุ่มชั้น 5..1 แนวตั้ง + คีย์แพด/เครื่องอ่านบัตร
+  const copBack = addBox(cabin, -67.66, -67.585, 0.22, 2.50, 87.06, 87.56, cabSteelMat, 'cabinVisual');
+  addBox(cabin, -67.668, -67.66, 1.78, 2.34, 87.12, 87.50, darkGlassMat, 'cabinVisual');
+  const copLed = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.12), ledMat);
+  copLed.position.set(-67.6705, 2.18, 87.31); copLed.rotation.y = -Math.PI * 0.5; cabin.add(copLed);
+  for (let i = 0; i < 4; i++) addBox(cabin, -67.672, -67.668, 1.62 - i * 0.025, 1.632 - i * 0.025, 87.22, 87.40, darkGlassMat, 'cabinVisual');   // ช่องลำโพง
+  for (const zz of [87.24, 87.38]) {   // ปุ่มกริ่ง/ฉุกเฉิน
+    const eb = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 14), cabTrimMat); eb.rotation.z = Math.PI * 0.5; eb.position.set(-67.672, 1.46, zz); cabin.add(eb);
+  }
+  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.17, 0.10), darkGlassMat); keypad.position.set(-67.672, 1.20, 87.44); cabin.add(keypad);
+  const kpGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.13), new THREE.MeshBasicMaterial({ color: 0x3d6bff })); kpGlow.position.set(-67.683, 1.19, 87.44); kpGlow.rotation.y = -Math.PI * 0.5; cabin.add(kpGlow);
+  const kpRed = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.015), new THREE.MeshBasicMaterial({ color: 0xff3030 })); kpRed.position.set(-67.6835, 1.27, 87.44); kpRed.rotation.y = -Math.PI * 0.5; cabin.add(kpRed);
+  // ป้ายประกาศ/ข้อมูลความปลอดภัยติดผนังเหนือ-ข้างแผง COP
+  const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.30), noticeMat); notice.position.set(-67.58, 2.30, 87.70); notice.rotation.y = -Math.PI * 0.5; cabin.add(notice);
   for (let f = 1; f <= 5; f++) {
-    const bMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.25 });
-    const bMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.025, 14), bMat);
+    const bMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.5 });
+    const bMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 16), bMat);
     bMesh.rotation.z = Math.PI * 0.5;
-    const row = Math.floor((5 - f) / 2), colIdx = (5 - f) % 2;
-    bMesh.position.set(-67.69, 1.54 - row * 0.14, 87.36 - colIdx * 0.14);   // คอลัมน์แรกอยู่ขวามือเมื่อหันหน้าเข้าแผง (เหมือนเดิม)
+    bMesh.position.set(-67.672, 0.80 + f * 0.105, 87.27);   // ปุ่มชั้นเรียงแนวตั้ง 1 (ล่าง) -> 5 (บน) ตามแผงจริง
     bMesh.userData = { role: 'elevCop', elevCopFloor: f };
     cabin.add(bMesh);
     b1ElevInteractMeshes.push(bMesh);
