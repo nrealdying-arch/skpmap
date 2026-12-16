@@ -2884,7 +2884,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=7', (gltf) => {
+  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=8', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
@@ -2985,10 +2985,10 @@ function buildPRLobby() {
   neonBlueLight.userData.nightIntensity = 11.0;
   anchor.add(neonBlueLight);
 
-  // ฝ้าเพดานโถงยกขึ้นแนบท้องพื้นชั้น 2 แล้ว (ท้องถิ่น y=7.11) ไฟดาวน์ไลท์โถง (lz>0) จึงอยู่ที่ y=6.75 ส่วนไฟในห้องประชาสัมพันธ์ (lz<0) คงเดิม
+  // ฝ้าเพดานดรอปสีขาวของโถงอยู่ระดับเดียวกับฝ้าทางเดินข้างเคียง (ท้องถิ่น y=5.74 = โลก 6.88) ไฟดาวน์ไลท์โถง (lz>0) จึงอยู่ที่ y=5.45 ส่วนไฟในห้องประชาสัมพันธ์ (lz<0) คงเดิม
   for (const [lx, lz, di, ni] of [[-2.4, 3.6, 5.2, 9.5], [3.2, 3.6, 5.2, 9.5], [-0.4, -2.0, 4.2, 8.8], [2.2, -2.0, 4.8, 9.5], [4.8, -2.0, 4.2, 8.8]]) {
     const dl = new THREE.PointLight(0xffecc8, di, lz > 0 ? 16 : 14, 1.3);
-    dl.position.set(lx, lz > 0 ? 6.75 : 3.22, lz);
+    dl.position.set(lx, lz > 0 ? 5.45 : 3.22, lz);
     dl.userData.dayIntensity = di;
     dl.userData.nightIntensity = ni;
     anchor.add(dl);
