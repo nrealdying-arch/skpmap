@@ -351,7 +351,7 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=17",
+      "model/structure.glb?v=18",
       "model/exterior.glb?v=18",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
@@ -1355,6 +1355,7 @@ async function loadRobloxModels() {
       buildBuilding8();       // โหลดโมเดล 3 มิติอาคาร 8 (ห้องปกครอง / อาคารสมาคมผู้ปกครองและครู 2559) เดินเข้าสำรวจด้านในได้
       buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
+      buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
       buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
@@ -3545,6 +3546,60 @@ function raycastB1ElevDoors(ox, oy, oz, dx, dz, maxDist) {
   return null;
 }
 
+
+// ---------- โถงลิฟต์ชั้น 1 อาคารเฉลิมพระเกียรติ: ผนังหินอ่อนขาว-เทาเส้นทอง + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้าน (model/janitor_room_b1.glb) ----------
+// ห้องอยู่ใต้บันไดข้างปล่องลิฟต์ X[-75.50..-71.30] Z[86.66..89.15] พื้น y=1.14 เพดาน 3.90 (ใต้พักบันได 4.92)
+// ก้อนทึบใต้บันได (WALK_STAIR_structure_m26) ถูกเจาะหน้าตัด/พื้นล่างออกใน structure.glb แล้ว (ผิวบนขั้นบันไดคงเดิม)
+// โมเดลสร้างในพิกัดโลกโดยตรง: ช่องประตู X[-72.36..-71.44] สูง 2.11 ม. (บานประตู DOOR_ เดินผ่านได้)
+const b1JanitorGroup = new THREE.Group();
+b1JanitorGroup.name = 'B1JanitorCloset';
+scene.add(b1JanitorGroup);
+function buildB1JanitorCloset() {
+  if (b1JanitorGroup.children.length) return;
+  const jLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resJ) => jLoader.load('model/janitor_room_b1.glb?v=1', (gltf) => {
+    const room = gltf.scene;
+    room.name = 'JanitorRoomB1_SculptedGLB';
+    room.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isFurn = /^FURN_/.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      o.castShadow = !IS_MOBILE && (isFurn || isWall);
+      o.receiveShadow = !IS_MOBILE;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (/LampTube/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xfffaf0); m.emissiveIntensity = 1.6; }
+        if (/MarbleWall|MarbleLeaf/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x141414); m.emissiveIntensity = 0.12; } // หินอ่อนขาวสว่างแม้อยู่ในเงา
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);         // บานประตูหินอ่อนข้างลิฟต์ เดินผ่านเข้าห้องเก็บของได้
+      else if (isWall) registerObstacle(o, true);  // ผนังหน้าห้อง วงกบ ผนังกระเบื้องภายใน
+      else if (isFurn) registerObstacle(o, false); // ชั้นวางเหล็ก ตู้ล็อกเกอร์ ถังบีบม็อบ ถังน้ำ
+    });
+    b1JanitorGroup.add(room);
+    b1JanitorGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resJ();
+  }, undefined, (err) => {
+    console.error('โหลด model/janitor_room_b1.glb ไม่สำเร็จ:', err);
+    resJ();
+  })));
+  // ไฟฟลูออเรสเซนต์ในห้องเก็บของ + ไฟส่องผนังหินอ่อนหน้าลิฟต์
+  for (const [lx, ly, lz, di, ni, col, dist] of [[-73.40, 3.62, 87.90, 2.4, 3.4, 0xf6fbff, 6.5], [-70.40, 5.80, 85.20, 1.1, 2.6, 0xfff1dc, 7.5]]) {
+    const pl = new THREE.PointLight(col, di, dist, 1.6);
+    pl.position.set(lx, ly, lz);
+    pl.userData.dayIntensity = di;
+    pl.userData.nightIntensity = ni;
+    b1JanitorGroup.add(pl);
+  }
+}
+
 function buildBuilding1Elevator() {
   if (b1Elev.built) return;
   b1Elev.built = true;
@@ -3605,20 +3660,54 @@ function buildBuilding1Elevator() {
   const doorEdgeMat = new THREE.MeshStandardMaterial({ color: 0xcbd2dc, metalness: 0.55, roughness: 0.28 });
   const callBoxMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, metalness: 0.45, roughness: 0.4 });
   const callBtnBaseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.3 });
+  const callBoxDarkMat = new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0.35, roughness: 0.3 });
+
+  // ชั้น 1: บานประตูและซุ้มสเตนเลสแฮร์ไลน์ (Brushed Stainless) ตามรูปถ่ายจริง photo/elevator_b1.jpg
+  const brushCan = document.createElement('canvas');
+  brushCan.width = 256; brushCan.height = 512;
+  {
+    const bc = brushCan.getContext('2d');
+    bc.fillStyle = '#b9bec4'; bc.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * 256, l = 60 + Math.random() * 420, y = Math.random() * 512 - l * 0.5, v = 150 + Math.random() * 90;
+      bc.strokeStyle = `rgba(${v},${v + 4},${v + 8},${0.10 + Math.random() * 0.22})`; bc.lineWidth = 0.6 + Math.random() * 1.2;
+      bc.beginPath(); bc.moveTo(x, y); bc.lineTo(x + (Math.random() - 0.5) * 2, y + l); bc.stroke();
+    }
+    const g = bc.createLinearGradient(0, 0, 256, 0);   // แสงสะท้อนแนวตั้งกลางบาน
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(255,255,255,0.18)'); g.addColorStop(0.6, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    bc.fillStyle = g; bc.fillRect(0, 0, 256, 512);
+  }
+  const brushTex = new THREE.CanvasTexture(brushCan);
+  brushTex.colorSpace = THREE.SRGBColorSpace;
+  const stainlessMat = new THREE.MeshStandardMaterial({ map: brushTex, color: 0xffffff, metalness: 0.72, roughness: 0.34 });
+  const stainlessEdgeMat = new THREE.MeshStandardMaterial({ map: brushTex, color: 0xe8ecef, metalness: 0.78, roughness: 0.28 });
+  {
+    const f1 = b1Elev.floors[0];
+    // ซุ้มประตูลิฟต์สเตนเลสยื่นออกจากผนังหินอ่อน (วงกบซ้าย-ขวา + คานบน) — กันชนเฉพาะวงกบ ไม่ขวางช่องประตู
+    addBox(b1ElevGroup, -69.74, -69.43, f1.y, f1.y + 3.16, 86.34, 86.55, stainlessEdgeMat);
+    addBox(b1ElevGroup, -67.61, -67.30, f1.y, f1.y + 3.16, 86.34, 86.55, stainlessEdgeMat);
+    addBox(b1ElevGroup, -69.74, -67.30, f1.y + 2.85, f1.y + 3.16, 86.34, 86.55, stainlessEdgeMat, 'portalHead');
+    // ผิวในวงกบ (ขอบเฉียงด้านในช่องประตู) สีสเตนเลสเข้มกว่า
+    addBox(b1ElevGroup, -69.44, -69.43, f1.y, f1.y + 2.85, 86.55, 86.62, doorEdgeMat, 'portalHead');
+    addBox(b1ElevGroup, -67.61, -67.60, f1.y, f1.y + 2.85, 86.55, 86.62, doorEdgeMat, 'portalHead');
+  }
 
   for (const fl of b1Elev.floors) {
     const leafW = fl.w * 0.5 - 0.01;
     const leafGeo = new THREE.BoxGeometry(leafW, fl.h - 0.02, 0.08);
-    const leftLeaf = new THREE.Mesh(leafGeo, doorMat);
-    const rightLeaf = new THREE.Mesh(leafGeo, doorMat);
+    const leafMat = fl.f === 1 ? stainlessMat : doorMat;
+    const leftLeaf = new THREE.Mesh(leafGeo, leafMat);
+    const rightLeaf = new THREE.Mesh(leafGeo, leafMat);
     // ขอบอลูมิเนียมตรงกลางบานประตูเพื่อให้เห็นแนวแยกซ้าย-ขวาชัดเจน
     const seamGeo = new THREE.BoxGeometry(0.024, fl.h - 0.02, 0.09);
     const lSeam = new THREE.Mesh(seamGeo, doorEdgeMat); lSeam.position.x = leafW * 0.5 - 0.012; leftLeaf.add(lSeam);
     const rSeam = new THREE.Mesh(seamGeo, doorEdgeMat); rSeam.position.x = -leafW * 0.5 + 0.012; rightLeaf.add(rSeam);
     // แถบกันกระแทกแนวนอน
     const kickGeo = new THREE.BoxGeometry(leafW - 0.04, 0.06, 0.092);
-    const lKick = new THREE.Mesh(kickGeo, doorEdgeMat); lKick.position.y = -fl.h * 0.5 + 0.52; leftLeaf.add(lKick);
-    const rKick = new THREE.Mesh(kickGeo, doorEdgeMat); rKick.position.y = -fl.h * 0.5 + 0.52; rightLeaf.add(rKick);
+    if (fl.f !== 1) {   // ชั้น 1 เป็นบานสเตนเลสเรียบไม่มีแถบกันกระแทก (ตามรูปจริง)
+      const lKick = new THREE.Mesh(kickGeo, doorEdgeMat); lKick.position.y = -fl.h * 0.5 + 0.52; leftLeaf.add(lKick);
+      const rKick = new THREE.Mesh(kickGeo, doorEdgeMat); rKick.position.y = -fl.h * 0.5 + 0.52; rightLeaf.add(rKick);
+    }
 
     leftLeaf.position.set(fl.cx - leafW * 0.5 - 0.005, fl.y + fl.h * 0.5, fl.doorZ);
     rightLeaf.position.set(fl.cx + leafW * 0.5 + 0.005, fl.y + fl.h * 0.5, fl.doorZ);
@@ -3633,13 +3722,15 @@ function buildBuilding1Elevator() {
 
     // จอ LED แสดงเลขชั้นเหนือวงกบลิฟต์ (หันออกทาง -Z ให้ผู้เดินมองเห็นชัด)
     const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.24), ledMat);
-    ledFace.position.set(fl.cx, fl.y + fl.h + 0.14, fl.doorZ - 0.25);
+    ledFace.position.set(fl.cx, fl.y + fl.h + 0.14, fl.f === 1 ? 86.335 : fl.doorZ - 0.25);   // ชั้น 1 ติดหน้าคานซุ้มสเตนเลส
     ledFace.rotation.y = Math.PI;
     b1ElevGroup.add(ledFace);
 
     // กล่องปุ่มเรียกลิฟต์ด้านขวาหน้าประตู (หันออกทาง -Z)
-    const callBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.06), callBoxMat);
-    callBox.position.set(fl.cx - fl.w * 0.5 - 0.28, fl.y + 1.32, fl.doorZ - 0.22);
+    const callBox = new THREE.Mesh(fl.f === 1 ? new THREE.BoxGeometry(0.11, 0.30, 0.035) : new THREE.BoxGeometry(0.18, 0.34, 0.06), fl.f === 1 ? callBoxDarkMat : callBoxMat);
+    // ชั้น 1: แผงปุ่มเรียกสีดำแบบเรียวติดผนังหินอ่อนทางขวาของซุ้มสเตนเลส (ข้างโทรศัพท์ภายใน)
+    if (fl.f === 1) callBox.position.set(-69.98, fl.y + 1.36, 86.515);
+    else callBox.position.set(fl.cx - fl.w * 0.5 - 0.28, fl.y + 1.32, fl.doorZ - 0.22);
     callBox.userData = { role: 'elevCall', elevFloor: fl.f };
     const callLampMat = callBtnBaseMat.clone();
     const callLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 14), callLampMat);
@@ -3650,6 +3741,22 @@ function buildBuilding1Elevator() {
     b1ElevGroup.add(callBox);
     b1ElevInteractMeshes.push(callBox, callLamp);
     fl.callLamp = callLampMat;
+    if (fl.f === 1) {
+      // จอเล็ก + ช่องแตะบัตรบนแผงปุ่ม (กรอบสเตนเลส)
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.07), new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
+      scr.position.set(0, 0.105, -0.0185); scr.rotation.y = Math.PI; callBox.add(scr);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.315, 0.03), stainlessEdgeMat);
+      trim.position.set(0, 0, 0.006); callBox.add(trim);
+      // โทรศัพท์ภายใน (Intercom) สีครีม + หูโทรศัพท์ + สายขดแบบสปริง ทางขวาของแผงปุ่ม
+      const icMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.45 });
+      const ic = new THREE.Group(); ic.position.set(-70.24, fl.y + 1.42, 86.50); b1ElevGroup.add(ic);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.05), icMat); ic.add(base);
+      const hs = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.18, 4, 8), icMat); hs.position.set(0, 0.0, -0.045); ic.add(hs);
+      for (const yy of [0.105, -0.105]) { const cup = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.035), icMat); cup.position.set(0, yy, -0.05); ic.add(cup); }
+      const coil = [];
+      for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * Math.PI * 2 * 14; coil.push(new THREE.Vector3(-0.03 + Math.cos(a) * 0.012, -0.13 - t * 0.30, -0.05 + Math.sin(a) * 0.012)); }
+      const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 240, 0.0035, 5, false), icMat); ic.add(cord);
+    }
   }
 
   // 4) ห้องโดยสารลิฟต์ 3 มิติ (Elevator Cabin) พร้อมพื้นแกรนิต ผนังสเตนเลส-ไม้ กระจกเงา ราวจับ ไฟเพดาน และแผงปุ่ม 1-5
