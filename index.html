@@ -351,7 +351,7 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=18",
+      "model/structure.glb?v=19",
       "model/exterior.glb?v=18",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
@@ -1359,6 +1359,7 @@ async function loadRobloxModels() {
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
       buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
+      buildAcademicFacade();    // ผนังไม้ลูกฟักหน้าห้องกลุ่มบริหารวิชาการ-ห้องช่อกุหลาบ หน้าต่างม่านโปร่ง ช่องติดต่อ ประตูบานเลื่อน ป้ายสุภาษิต
       buildChokularbRoom();     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
       buildCom4Room();          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
@@ -1651,7 +1652,8 @@ function buildCampusPolish() {
   if (!IS_MOBILE) sign1210Tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const sign1210Grp = new THREE.Group();
   sign1210Grp.name = 'Sign1210_AcademicAffairs';
-  sign1210Grp.position.set(3.74, 3.65, 88.72);
+  // ย้ายไปติดด้านในช่องหน้าต่างติดต่อสอบถาม (เหนือบานเลื่อนเล็ก) หลังกระจกหน้าห้องวิชาการ ตามรูปถ่ายจริง
+  sign1210Grp.position.set(-2.30, 3.58, 88.80);
   sign1210Grp.rotation.y = Math.PI;
   const sign1210Back = new THREE.Mesh(
     new THREE.BoxGeometry(1.74, 0.46, 0.03),
@@ -1681,7 +1683,7 @@ function buildCampusPolish() {
   if (!IS_MOBILE) signChokTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const signChokGrp = new THREE.Group();
   signChokGrp.name = 'SignChokularb_Room';
-  signChokGrp.position.set(-34.78, 3.65, 88.72);
+  signChokGrp.position.set(-34.78, 3.65, 88.565);   // ยื่นหน้าผนังไม้ลูกฟักใหม่ (ผิวหน้า z=88.62)
   signChokGrp.rotation.y = Math.PI;
   const signChokBack = new THREE.Mesh(
     new THREE.BoxGeometry(1.74, 0.46, 0.03),
@@ -4553,6 +4555,65 @@ function buildBuilding1Entrance() {
 //   ใน structure.glb (WALL_structure_i440) ย้ายชุดผนังประตู/หน้าต่างโถง inst #1,2,3,5,10,13 ไป -10.30 ม.
 //   และเปลี่ยนบล็อกทึบ inst #6 (เดิม X[-41.89..-30.69]) เป็นผนังโถงทึบปิดช่องประตูเดิม X[-32.74..-22.44]
 // ==============================================================================
+
+// ---------- หน้าห้องกลุ่มบริหารวิชาการ (1210) ต่อเนื่องถึงหน้าห้องช่อกุหลาบ อาคารเฉลิมพระเกียรติ ชั้น 1 ปีกใต้ (model/academic_facade.glb) ----------
+// ผิวผนังไม้สักลูกฟักใหม่ X[-41.45..7.45] Z[88.62..88.74] ทับผนังโถงเดิม (z=88.74) พื้นโถง y=0.94 ถึงฝ้า y=6.86
+// ประตูบานเลื่อนกรอบไม้ X[3.05..4.12] (DOOR_ เดินผ่านได้) ช่องติดต่อสอบถาม X[-3.80..-0.80]
+// กระจกทึบสีน้ำเงินเดิม (WALL_structure_m113) ถูกตัดออกใน structure.glb แล้ว / บานประตูเทาเดิมใน interiors_b1 ถูกซ่อน
+const academicFacadeGroup = new THREE.Group();
+academicFacadeGroup.name = 'AcademicAffairsFacade';
+scene.add(academicFacadeGroup);
+const ACAD_OLD_DOOR_INST = { DOOR_interiors_b1_i438: [19], DOOR_interiors_b1_i527: [19, 20, 21], DOOR_interiors_b1_i45: [27, 28, 29, 30, 31, 32, 33, 34, 35] };
+function buildAcademicFacade() {
+  if (academicFacadeGroup.children.length) return;
+  // ซ่อนบานประตูเทาเดิมหน้าห้องวิชาการ (ซ้อนอยู่หลังประตูบานเลื่อนใหม่)
+  if (model) {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    model.traverse(o => {
+      const ids = o.isInstancedMesh && ACAD_OLD_DOOR_INST[o.name];
+      if (!ids) return;
+      for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
+      o.instanceMatrix.needsUpdate = true;
+    });
+  }
+  const aLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resA) => aLoader.load('model/academic_facade.glb?v=1', (gltf) => {
+    const fac = gltf.scene;
+    fac.name = 'AcademicFacade_SculptedGLB';
+    fac.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isGlass = /Glass/i.test(nm);
+      const isCurtain = /Curtain(?!Rod)/i.test(nm);
+      const isSticker = /Sticker/i.test(nm);
+      o.userData.role = isDoor ? 'door' : isWall ? 'wall' : 'deco';
+      o.castShadow = !IS_MOBILE && !isGlass && !isCurtain && !isSticker && !/Proverb/.test(nm);
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.opacity = 0.16; m.roughness = 0.05; m.metalness = 0.15; m.depthWrite = false; }
+        else if (isCurtain) { m.transparent = true; m.opacity = 0.62; m.depthWrite = false; if ('emissive' in m) { m.emissive = new THREE.Color(0x8fa6b2); m.emissiveIntensity = 0.25; } }
+        else if (isSticker) { m.transparent = true; m.alphaTest = 0.08; m.depthWrite = false; }
+        else if (/Proverb/.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x1a1206); m.emissiveIntensity = 0.3; }
+        m.needsUpdate = true;
+      }
+      if (isCurtain || isSticker) o.renderOrder = 2;
+      if (isDoor) doorMeshes.push(o);                 // บานเลื่อนกรอบไม้ห้องวิชาการ เดินผ่านเข้าห้องได้
+      else if (isWall) registerObstacle(o, true);     // ผิวผนังไม้ วงกบ กระจกหน้าต่าง (กันเดินทะลุ)
+    });
+    academicFacadeGroup.add(fac);
+    academicFacadeGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resA();
+  }, undefined, (err) => {
+    console.error('โหลด model/academic_facade.glb ไม่สำเร็จ:', err);
+    resA();
+  })));
+}
+
 const chokularbRoomGroup = new THREE.Group();
 chokularbRoomGroup.name = 'ChokularbRoomInterior';
 scene.add(chokularbRoomGroup);
@@ -5182,7 +5243,25 @@ const B2_DOOR_BY_SUFFIX = {
   '01': [-85.98, -145.91], '02': [-74.57, -145.91], '03': [-63.03, -145.91], '04': [-51.47, -146.30],
   '05': [-59.70, -150.16], '06': [-71.10, -150.16], '07': [-82.65, -150.16], '08': [-94.15, -150.16]
 };
+// ประตูห้องอื่นที่กำหนดพิกัดตรง: key = 'b:f:ชื่อห้อง' -> [x ประตู, z ผนัง]
+const EXTRA_ROOM_DOORS = {
+  '1:1:ห้องวิชาการ': [3.58, 88.68]   // ประตูบานเลื่อนกรอบไม้ห้องกลุ่มบริหารวิชาการ (บานเลื่อน X[3.05..4.12])
+};
 function roomDoorPoint(r) {
+  const ex = r && EXTRA_ROOM_DOORS[`${r.b}:${r.f}:${r.n}`];
+  if (ex) {
+    const y = (D.floorY?.[r.b]?.[r.f]) ?? 1;
+    const dir = Math.sign(r.z - ex[1]) || 1;
+    let depth = 1.4;
+    if (obsBuilt) {
+      for (const dpt of [3.0, 2.4, 1.8, 1.4, 1.0]) {
+        const fy = groundAt(ex[0], ex[1] + dir * dpt, y + 1.2, false);
+        if (Math.abs(fy - y) > 0.4) continue;
+        if (!sweepCapsule(ex[0], ex[1] - dir * 0.6, y, 0, dir, dpt + 0.6)) { depth = dpt; break; }
+      }
+    }
+    return { door: { x: ex[0], y, z: ex[1] }, corr: { x: ex[0], y, z: r.cz ?? ex[1] - dir * 2.5 }, inside: { x: ex[0], y, z: ex[1] + dir * depth } };
+  }
   if (!r || r.b !== 2 || r.f < 2) return null;
   const m = /^(\d{4})/.exec(r.n || ''); if (!m) return null;
   const suf = m[1].slice(2);
