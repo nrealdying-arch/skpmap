@@ -2603,7 +2603,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=5', (gltf) => {
+  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=6', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
