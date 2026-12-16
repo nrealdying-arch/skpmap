@@ -352,7 +352,7 @@ window.MAP_DATA = {
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
       "model/structure.glb?v=17",
-      "model/exterior.glb?v=14",
+      "model/exterior.glb?v=15",
       "model/interiors_b1.glb?v=13",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
@@ -484,7 +484,7 @@ window.MAP_DATA = {
       x: -85.2, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
 
     { no: 18, name: "บ้านพักครู 2", type: "building", floors: 4,
-      x: -34.2, z: 189.8, w: 51, d: 24.4, topY: 23.9, rot: 0, wall: "#f3efe6", roof: "#6d7fa6", roofStyle: "gable", photo: "", desc: "อาคารบ้านพักครู 4 ชั้น" },
+      x: -34.4, z: 189.8, w: 50.6, d: 24.3, topY: 20.6, rot: 0, wall: "#d9d8d3", roof: "#5e4a3e", roofStyle: "gable", photo: "photo/18.jpg", desc: "อาคารบ้านพักครู 4 ชั้น ผนังปูนขาวอมเทา หลังคาทรงจั่ว ชั้นล่างเป็นที่จอดรถหลังคากันสาดขาวแถบชมพู-ฟ้า ล็อกซ้ายสุดเป็นชานพักโต๊ะม้าหินอ่อน ผนังสกัดด้านซ้ายมีบันไดลิงเหล็กสีส้ม — เดินขึ้นบันไดในปล่องบันได 2 ปล่องไปชั้น 2-4 เข้าห้องพักครูได้ทุกห้อง (มุมนั่งเล่น-ทำงาน ห้องนอน ครัว ห้องน้ำ)" },
 
     { no: 19, name: "บ้านพักครู 1", type: "building", floors: 4,
       x: 17.0, z: 189.8, w: 51, d: 24.4, topY: 18.8, rot: 0, wall: "#d9d6d0", roof: "#7a3b2c", roofStyle: "gable", photo: "photo/19.jpg", desc: "อาคารบ้านพักครู 4 ชั้น ผนังคอนกรีตเปลือย หลังคากระเบื้องสีน้ำตาลแดง ชั้นล่างเป็นโรงจอดรถหลังคาสีชมพู-ฟ้า เดินขึ้นบันไดเข้าสำรวจห้องพักภายในได้" },
@@ -504,11 +504,22 @@ window.MAP_DATA = {
     2: { 1: 0.65, 2: 7.86, 3: 12.54, 4: 17.00, 5: 21.63 },
     3: { 1: 0.70, 2: 10.78, 3: 16.29 },
     8: { 1: 0.48 },
-    13: { 1: 0.24 }
+    13: { 1: 0.24 },
+    18: { 1: -0.21, 2: 3.37, 3: 6.97, 4: 10.57 },
+    19: { 1: -0.21, 2: 3.37, 3: 6.97, 4: 10.57 }
   },
 
   /* ตำแหน่งห้องเรียน — จุดหมาย (x, z) อยู่ภายในห้องเรียนจริง! พร้อมจุดเข้าทางเดิน (cx, cz) และรายละเอียดอุปกรณ์ */
   rooms3d: [
+    // ===== บ้านพักครู 2 (หมุด 18): จุดยึด X=-34.40, Z=189.80 — ชานพักหน้าปล่องบันไดขวา X=-22.10, Z=181.8 / ประตูห้องพักกลาง X=-25.3 =====
+    { b: 18, f: 1, n: "บ้านพักครู 2 ชั้น 1 ชานพักโต๊ะม้าหินอ่อน", x: -14.5, z: 179.6, cx: -14.5, cz: 175.0, look: "S", w: 9, d: 4,
+      plan: "ลานจอดรถและชานพักนั่งเล่นชั้นล่าง", equip: "ชานพักยกพื้น ชุดโต๊ะม้าหินอ่อน 2 ชุด กระถางต้นไม้ โอ่งน้ำ หลังคากันสาดแถบชมพู-ฟ้า-ชมพู" },
+    { b: 18, f: 2, n: "บ้านพักครู 2 ชั้น 2 ห้องพักครู", x: -29.4, z: 185.3, cx: -25.3, cz: 181.8, look: "S", w: 10, d: 8,
+      plan: "ห้องพักครู (มุมนั่งเล่น-ทำงาน ห้องนอน ครัว ห้องน้ำ)", equip: "โต๊ะทำงานพร้อมเก้าอี้ โน้ตบุ๊ก กองหนังสือ โซฟา โต๊ะกลาง ชั้นวางทีวี เตียงนอน ตู้เสื้อผ้า โต๊ะข้างเตียง เคาน์เตอร์ครัวพร้อมซิงก์ ตู้เย็น ห้องน้ำ (อ่างล้างหน้า ชักโครก ฝักบัว)" },
+    { b: 18, f: 3, n: "บ้านพักครู 2 ชั้น 3 ห้องพักครู", x: -29.4, z: 185.3, cx: -25.3, cz: 181.8, look: "S", w: 10, d: 8,
+      plan: "ห้องพักครู (มุมนั่งเล่น-ทำงาน ห้องนอน ครัว ห้องน้ำ)", equip: "โต๊ะทำงานพร้อมเก้าอี้ โน้ตบุ๊ก กองหนังสือ โซฟา โต๊ะกลาง ชั้นวางทีวี เตียงนอน ตู้เสื้อผ้า โต๊ะข้างเตียง เคาน์เตอร์ครัวพร้อมซิงก์ ตู้เย็น ห้องน้ำ (อ่างล้างหน้า ชักโครก ฝักบัว)" },
+    { b: 18, f: 4, n: "บ้านพักครู 2 ชั้น 4 ห้องพักครู", x: -29.4, z: 185.3, cx: -25.3, cz: 181.8, look: "S", w: 10, d: 8,
+      plan: "ห้องพักครู (มุมนั่งเล่น-ทำงาน ห้องนอน ครัว ห้องน้ำ)", equip: "โต๊ะทำงานพร้อมเก้าอี้ โน้ตบุ๊ก กองหนังสือ โซฟา โต๊ะกลาง ชั้นวางทีวี เตียงนอน ตู้เสื้อผ้า โต๊ะข้างเตียง เคาน์เตอร์ครัวพร้อมซิงก์ ตู้เย็น ห้องน้ำ (อ่างล้างหน้า ชักโครก ฝักบัว)" },
     // ===== อาคาร 8: ห้องปกครอง (กลุ่มบริหารกิจการนักเรียน) =====
     { b: 8, f: 1, n: "ห้องปกครอง", x: 84.9, z: 65.2, cx: 84.9, cz: 70.8, look: "N", w: 18, d: 15,
       plan: "กลุ่มบริหารกิจการนักเรียน (STUDENT AFFAIRS OFFICE)", equip: "โต๊ะครูเวรฝ่ายปกครอง โต๊ะทำงานพร้อมคอมพิวเตอร์ 6 ชุด โซฟารับรองผู้ปกครอง ตู้เอกสารเหล็ก เครื่องกดน้ำดื่ม แอร์ และบอร์ดประกาศ" },
@@ -1268,6 +1279,7 @@ async function loadRobloxModels() {
       buildCampusPolish();    // เพิ่มต้นไม้รอบลาน/แนวสนาม และประตูฟุตบอลให้ฉากสมบูรณ์เหมือนจริง
       buildBuddhaShrine();    // สร้างหลังคาไม้สัก 2 ชั้น เชิงชายไม้ฉลุ องค์หลวงพ่อสวนกุหลาบ และซุ้มเรือนแก้ว
       buildRamaVMonument();   // สร้างพระบรมรูปรัชกาลที่ 5 สำริดประทับไขว่ห้าง พร้อมพุ่มข้าวบิณฑ์ โต๊ะบูชากุหลาบ ป้ายคาถา และแนวพุ่มไม้
+      buildTeacherHouse2();   // โหลดโมเดล 3 มิติบ้านพักครู 2 (model/teacher_house2.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildTeacherHouse1();   // โหลดโมเดล 3 มิติบ้านพักครู 1 (model/teacher_house1.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
       buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
@@ -2457,6 +2469,67 @@ function buildRamaVMonument() {
   kingLight.userData.dayIntensity = 3.6;
   kingLight.userData.nightIntensity = 7.5;
   mon.add(kingLight);
+}
+
+// ---------- บ้านพักครู 2 (หมุด 18) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม (ซ่อน 1,382 instance เดิมใน exterior.glb แล้ว) ----------
+// ขอบเขตอาคารเดิมใน exterior.glb: X[-59.71..-8.70] (กว้าง 51.0 ม.), Z[177.67..201.97] (ลึก 24.3 ม.), พื้นดิน y≈-0.23, rotY=0
+// โมเดลกว้าง 50.6 ม. (รวมชายคา) วางที่ X=-34.40: ชายคา X[-59.75..-9.05] ไม่ชนบ้านพักครู 1 (ชายคาเริ่ม X=-9.0) และหมุด 17 (สิ้นสุด X=-60.03)
+const teacherHouse2Group = new THREE.Group();
+scene.add(teacherHouse2Group);
+function buildTeacherHouse2() {
+  if (teacherHouse2Group.children.length) return;
+  const anchor = new THREE.Group();
+  anchor.name = 'TeacherHouse2Anchor';
+  anchor.position.set(-34.40, -0.23, 189.8);
+  teacherHouse2Group.add(anchor);
+
+  const th2Loader = new GLTFLoader();
+  customModelPromises.push(new Promise((resTH2) => th2Loader.load('model/teacher_house2.glb?v=1', (gltf) => {
+    const th = gltf.scene;
+    th.name = 'TeacherHouse2_SculptedGLB';
+    th.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor = /^DOOR_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isDeco = /^DECO_/.test(nm);
+      const isGlass = /WindowGlass/i.test(nm);
+      const isLED = /CeilingLEDs|StairLEDs/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !isLED;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.depthWrite = false; }
+        if (isLED && 'emissive' in m) { m.emissive = new THREE.Color(0xfffbe8); m.emissiveIntensity = 1.2; }
+        if (/LaptopScreens/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x3a6ea8); m.emissiveIntensity = 0.6; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);                       // พื้นชั้น 1-4 พื้นห้องพัก ห้องน้ำ ชานพัก และขั้นบันไดทั้งหมด
+      else if (isDoor) doorMeshes.push(o);                   // ประตูห้องพัก/ห้องนอน/ห้องน้ำ เดินผ่านได้
+      else if (isWall) { if (!/RoofTiles|RoofSoffit/i.test(nm)) registerObstacle(o, true); } // ผนัง ราวบันได ราวกันตก บันไดลิง กันสาด
+      else if (!isDeco) registerObstacle(o, false);         // เฟอร์นิเจอร์
+    });
+    anchor.add(th);
+    teacherHouse2Group.updateMatrixWorld(true);
+    rebuildColliders();
+    resTH2();
+  }, undefined, (err) => {
+    console.error('โหลด model/teacher_house2.glb ไม่สำเร็จ:', err);
+    resTH2();
+  })));
+
+  // ไฟห้องพักครูชั้น 2-4 (ห้องกลาง) + ไฟโถงบันได + ไฟชานพักโต๊ะม้าหินอ่อน (กลางวันอ่อน กลางคืนสว่าง)
+  for (const [lx, ly, lz, di, ni] of [[4.5, 3.4, -4.5, 1.6, 5.0], [-4.5, 7.0, -4.5, 1.6, 5.0], [4.5, 10.6, -4.5, 1.6, 5.0],
+                                      [12.3, 9.0, -6.0, 0.8, 4.0], [20.0, 2.8, -10.3, 0.0, 7.0]]) {
+    const pl = new THREE.PointLight(0xfff3dc, di, 16, 1.5);
+    pl.position.set(lx, ly, lz);
+    pl.userData.dayIntensity = di;
+    pl.userData.nightIntensity = ni;
+    anchor.add(pl);
+  }
 }
 
 // ---------- บ้านพักครู 1 (หมุด 19) โมเดล 3 มิติ 1:1 แทนที่อาคารเดิม (ซ่อนชิ้นส่วนเดิมใน exterior.glb แล้ว) ----------
@@ -4672,6 +4745,23 @@ const NAV = { nodes: [], edges: [] };
   const b13in4102 = n(-110.5, 0.24, 132.1, '13:1');
   e(g.w1, b13f1); e(b13f1, b13f2); e(b13f1, b13in4101); e(b13f2, b13in4102);
 
+  // บ้านพักครู 2 (หมุด 18): ถนนหน้าบ้านพัก -> ใต้กันสาดที่จอดรถ -> ชานพักหน้าปล่องบันไดขวา (ชั้น 1-4) -> ประตูห้องพักครูห้องกลาง
+  const th2Road1 = n(25.0, G, 172.0, 'g'), th2Road2 = n(-22.10, G, 174.5, 'g');
+  e(g.d1, th2Road1); e(th2Road1, th2Road2);
+  let th2Prev = null;
+  for (let f = 1; f <= 4; f++) {
+    const y = fy(18, f), t = '18:' + f;
+    const land = n(-22.10, y, 181.8, t);                     // ชานพักบันไดด้านหน้าปล่องบันได
+    if (f === 1) {
+      const carport = n(-22.10, y, 178.3, t);
+      e(th2Road2, carport); e(carport, land); e(carport, n(-14.5, y, 178.3, t)); // ชานพักโต๊ะม้าหินอ่อน
+    } else {
+      e(land, n(-25.3, y, 181.8, t));                        // ช่องประตูเข้าห้องพักครู (ห้องกลาง)
+    }
+    if (th2Prev !== null) e(th2Prev, land, 'stair');
+    th2Prev = land;
+  }
+
   // อาคาร 1 เฉลิมพระเกียรติ: ทางเดินปีกตะวันตก (x = -50) + ทางเดินปีกใต้ (z = 86) + บันไดจริง 4 จุด
   const b1 = {};
   for (let f = 1; f <= 5; f++) {
@@ -5186,6 +5276,8 @@ function detectBuildingFloor(x, footY, z) {
   if (x >= -108 && x <= -43 && z >= -165 && z <= -125) bNo = 2;      // อาคาร อบจ.
   else if (x >= -98 && x <= -44 && z >= -125 && z <= -31) bNo = 3;   // โรงอาหาร/หอประชุม
   else if ((x >= -96 && x <= -42 && z >= -34 && z <= 116) || (x >= -72 && x <= 70 && z >= 72 && z <= 116)) bNo = 1; // อาคารเฉลิมพระเกียรติ
+  else if (x >= -59.2 && x <= -9.6 && z >= 177.4 && z <= 201.6) bNo = 18;  // บ้านพักครู 2
+  else if (x >= -8.0 && x <= 42.0 && z >= 177.4 && z <= 201.6) bNo = 19;   // บ้านพักครู 1
   if (!bNo || !D.floorY?.[bNo]) return null;
   const fyMap = D.floorY[bNo];
   let bestF = 1, bestDiff = Infinity;
@@ -5449,7 +5541,7 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
+  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
     grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   }
   for (const mesh of roofTextGroup.children) {
@@ -5520,7 +5612,7 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup, chokularbRoomGroup, com4RoomGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
@@ -5538,6 +5630,7 @@ function pickHit(e) {
         return { point: h.point, room: null, building: D.buildings.find(x => x.no === (isDormWing ? 24 : 20)) || D.buildings.find(x => x.no === 20) };
       }
       if (p === teacherHouse1Group) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 19) };
+      if (p === teacherHouse2Group) return { point: h.point, room: roomAt(h.point.x, h.point.y, h.point.z), building: D.buildings.find(x => x.no === 18) };
       if (p === building8Group) return { point: h.point, room: D.rooms3d.find(r => r.b === 8) || null, building: D.buildings.find(x => x.no === 8) };
       if (p === building13Group) {
         const r13 = h.point.z >= 125.34
@@ -5677,7 +5770,7 @@ $('mExit').addEventListener('click', () => exitWalk());
 let pegDragged = false, dive = null;
 function dropAt(px, py, isFly) {
   setRay({ clientX: px, clientY: py });
-  const hit = ray.intersectObjects(model ? [model, dorm20Group, teacherHouse1Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
+  const hit = ray.intersectObjects(model ? [model, dorm20Group, teacherHouse1Group, teacherHouse2Group, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup] : [bRoot], true)[0];
   const p = hit ? hit.point.clone() : (ray.ray.intersectPlane(groundPlane, hitP) ? hitP.clone() : null);
   if (!p) return;
   const lookVec = controls.target.clone().sub(camera.position);
