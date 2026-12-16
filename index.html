@@ -1360,6 +1360,7 @@ async function loadRobloxModels() {
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
       buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
       buildAcademicFacade();    // ผนังไม้ลูกฟักหน้าห้องกลุ่มบริหารวิชาการ-ห้องช่อกุหลาบ หน้าต่างม่านโปร่ง ช่องติดต่อ ประตูบานเลื่อน ป้ายสุภาษิต
+      buildAcademicInterior();  // ภายในห้องกลุ่มบริหารวิชาการ (model/academic_interior.glb) ตามรูปถ่าย photo/ห้องวิชาการ
       buildChokularbRoom();     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
       buildCom4Room();          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
@@ -4614,6 +4615,63 @@ function buildAcademicFacade() {
   })));
 }
 
+
+// ---------- ภายในห้องกลุ่มบริหารวิชาการ อาคารเฉลิมพระเกียรติ ชั้น 1 (model/academic_interior.glb) ----------
+// ห้องจริง X[-22.00..6.90] Z[90.24..103.15] พื้น y=0.93 ฝ้าหลุม 2 ระดับ y=4.45/4.80 (อ้างอิง 50 รูปใน photo/ห้องวิชาการ)
+// ทางเดินหลัก: แนว Z≈96.7 (ระหว่างแถวโต๊ะคู่) และแนว X≈5.4 (ตู้ไม้ผนังตะวันออก) เชื่อมประตูบานเลื่อน X≈3.6
+const academicInteriorGroup = new THREE.Group();
+academicInteriorGroup.name = 'AcademicAffairsInterior';
+scene.add(academicInteriorGroup);
+function buildAcademicInterior() {
+  if (academicInteriorGroup.children.length) return;
+  const iLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resI) => iLoader.load('model/academic_interior.glb?v=1', (gltf) => {
+    const room = gltf.scene;
+    room.name = 'AcademicInterior_SculptedGLB';
+    room.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isWall = /^WALL_/.test(nm);
+      const isFurn = /^FURN_/.test(nm);
+      const isGlass = /Glass/i.test(nm);
+      const isCurtain = /Curtain(?!Rod)/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; }
+        else if (isCurtain) { m.transparent = true; m.opacity = 0.9; }
+        else if (/Downlights/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xfff4dc); m.emissiveIntensity = 2.2; }
+        else if (/ChandelierCrystal/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xfff0d0); m.emissiveIntensity = 0.9; }
+        else if (/WindowDaylight/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xdcecff); m.emissiveIntensity = 0.9; }
+        else if (/MonitorScreen/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.55; }
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);
+      else if (isWall) registerObstacle(o, true);   // ผนังไม้ภายในห้อง 4 ด้าน
+      else if (isFurn) registerObstacle(o, false);  // โต๊ะทำงาน เก้าอี้ เคาน์เตอร์ ตู้เอกสาร ชุดรับแขก เครื่องถ่ายเอกสาร
+    });
+    academicInteriorGroup.add(room);
+    academicInteriorGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resI();
+  }, undefined, (err) => {
+    console.error('โหลด model/academic_interior.glb ไม่สำเร็จ:', err);
+    resI();
+  })));
+  // แสงสว่างภายในห้อง: ใต้โคมแชนเดอเลียร์ 3 ดวง + ดาวน์ไลท์โซนเคาน์เตอร์ / ตู้เอกสาร
+  for (const [lx, ly, lz, di, ni] of [[-16.5, 3.9, 96.7, 2.2, 3.6], [-6.5, 3.9, 96.7, 2.2, 3.6], [2.0, 3.9, 96.7, 2.2, 3.6], [-2.3, 4.1, 91.6, 1.2, 2.2], [3.4, 4.1, 101.6, 1.2, 2.2]]) {
+    const pl = new THREE.PointLight(0xfff1d8, di, 13, 1.5);
+    pl.position.set(lx, ly, lz);
+    pl.userData.dayIntensity = di;
+    pl.userData.nightIntensity = ni;
+    academicInteriorGroup.add(pl);
+  }
+}
+
 const chokularbRoomGroup = new THREE.Group();
 chokularbRoomGroup.name = 'ChokularbRoomInterior';
 scene.add(chokularbRoomGroup);
@@ -5247,6 +5305,10 @@ const B2_DOOR_BY_SUFFIX = {
 const EXTRA_ROOM_DOORS = {
   '1:1:ห้องวิชาการ': [3.58, 88.68]   // ประตูบานเลื่อนกรอบไม้ห้องกลุ่มบริหารวิชาการ (บานเลื่อน X[3.05..4.12])
 };
+// จุดเดินต่อภายในห้อง (หลบโต๊ะทำงาน) ปลายทางคือกลางห้อง
+const EXTRA_ROOM_VIA = {
+  '1:1:ห้องวิชาการ': [[3.58, 91.90], [5.30, 92.20], [5.30, 96.70], [-3.20, 96.70]]
+};
 function roomDoorPoint(r) {
   const ex = r && EXTRA_ROOM_DOORS[`${r.b}:${r.f}:${r.n}`];
   if (ex) {
@@ -5260,7 +5322,8 @@ function roomDoorPoint(r) {
         if (!sweepCapsule(ex[0], ex[1] - dir * 0.6, y, 0, dir, dpt + 0.6)) { depth = dpt; break; }
       }
     }
-    return { door: { x: ex[0], y, z: ex[1] }, corr: { x: ex[0], y, z: r.cz ?? ex[1] - dir * 2.5 }, inside: { x: ex[0], y, z: ex[1] + dir * depth } };
+    const via = (EXTRA_ROOM_VIA[`${r.b}:${r.f}:${r.n}`] || []).map(([vx, vz]) => ({ x: vx, y, z: vz }));
+    return { door: { x: ex[0], y, z: ex[1] }, corr: { x: ex[0], y, z: r.cz ?? ex[1] - dir * 2.5 }, inside: via.length ? via[0] : { x: ex[0], y, z: ex[1] + dir * depth }, via: via.slice(1) };
   }
   if (!r || r.b !== 2 || r.f < 2) return null;
   const m = /^(\d{4})/.exec(r.n || ''); if (!m) return null;
@@ -5301,7 +5364,7 @@ function computeRoute(dest) {
   const startDoor = startRoom ? roomDoorPoint(startRoom) : null;
   if (startDoor) {
     // เริ่มจากในห้องอาคาร อบจ.: เดินไปหน้าช่องประตู -> ผ่านประตู -> ออกโถงทางเดิน
-    startExitPts.push(startDoor.inside, startDoor.door, startDoor.corr);
+    startExitPts.push(...(startDoor.via || []).slice().reverse(), startDoor.inside, startDoor.door, startDoor.corr);
     snapStartPt = startDoor.corr;
   } else if (startRoom && startRoom.cx !== undefined && startRoom.cz !== undefined) {
     const sy = (D.floorY?.[startRoom.b]?.[startRoom.f]) ?? sp.y;
@@ -5322,8 +5385,9 @@ function computeRoute(dest) {
     let corrPt;
     if (rDoor) {
       // อาคาร อบจ.: โถงทางเดินหน้าประตู -> กึ่งกลางช่องประตู -> จุดว่างภายในห้อง (ไม่ลากทะลุผนัง/โต๊ะเรียน)
-      corrPt = rDoor.corr; endPt = rDoor.inside;
-      doorPts.push(corrPt, rDoor.door);
+      corrPt = rDoor.corr;
+      if (rDoor.via?.length) { doorPts.push(corrPt, rDoor.door, rDoor.inside, ...rDoor.via.slice(0, -1)); endPt = rDoor.via[rDoor.via.length - 1]; }
+      else { endPt = rDoor.inside; doorPts.push(corrPt, rDoor.door); }
     } else {
       corrPt = { x: r.cx ?? r.x, y, z: r.cz ?? r.z };
       endPt = { x: r.x, y, z: r.z };
