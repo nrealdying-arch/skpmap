@@ -351,9 +351,9 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=14",
-      "model/exterior.glb?v=11",
-      "model/interiors_b1.glb?v=11",
+      "model/structure.glb?v=15",
+      "model/exterior.glb?v=12",
+      "model/interiors_b1.glb?v=12",
       "model/interiors_b2.glb?v=6",
       "model/interiors_b3.glb?v=6"
     ],
@@ -1266,6 +1266,7 @@ async function loadRobloxModels() {
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
+      buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
       Promise.allSettled(customModelPromises).then(() => rebuildColliders(true));
     }
@@ -4009,6 +4010,95 @@ $('elevPanel')?.addEventListener('click', (e) => {
   if (btn && activeElevUI) activeElevUI.selectFloor(+btn.dataset.ef);
 });
 // ==============================================================================
+// ทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ฝั่งตรงข้ามเสาธง: ผนังไม้ตัวอักษรทอง + ผนังกระจกใสเต็มบาน + ประตูบานคู่)
+// ==============================================================================
+const b1EntranceGroup = new THREE.Group();
+b1EntranceGroup.name = 'Building1MainEntrance';
+scene.add(b1EntranceGroup);
+function buildBuilding1Entrance() {
+  if (b1EntranceGroup.children.length) return;
+  const anchor = new THREE.Group();
+  anchor.name = 'B1EntranceAnchor';
+  anchor.position.set(-54.44, 0.00, 88.74);
+  b1EntranceGroup.add(anchor);
+
+  const entLoader = new GLTFLoader();
+  customModelPromises.push(new Promise((resEnt) => entLoader.load('model/b1_entrance.glb?v=1', (gltf) => {
+    const ent = gltf.scene;
+    ent.name = 'B1Entrance_SculptedGLB';
+    ent.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk  = /^WALK_(FLOOR|STAIR)_/.test(nm);
+      const isDoor  = /^DOOR_/.test(nm);
+      const isWall  = /^WALL_/.test(nm);
+      const isDeco  = /^DECO_/.test(nm);
+      const isGlass = /GlassFixed|GlassDoors/i.test(nm);
+      const isFrost = /FrostedBand/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isDeco ? 'deco' : 'furn';
+      o.castShadow = !IS_MOBILE && !isWalk && !isGlass && !isFrost && !isDeco;
+      o.receiveShadow = !IS_MOBILE && !isGlass && !isFrost;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (isGlass) {
+          m.transparent = true;
+          m.opacity = 0.25;
+          m.roughness = 0.10;
+          m.metalness = 0.10;
+          m.depthWrite = false;
+        } else if (isFrost) {
+          m.transparent = true;
+          m.opacity = 0.42;
+          m.depthWrite = false;
+        } else if (/GlassCrest/i.test(nm)) {
+          m.transparent = true;
+          m.alphaTest = 0.05;
+          m.depthWrite = false;
+        } else if (/GoldText/i.test(nm)) {
+          m.transparent = true;
+          m.alphaTest = 0.12;
+          if ('metalness' in m) { m.metalness = 0.78; m.roughness = 0.22; }
+          if ('emissive' in m) { m.emissive = new THREE.Color(0x5c3e08); m.emissiveIntensity = 0.36; }
+        } else if (/Downlights/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0xfff2d2); m.emissiveIntensity = 2.2;
+        } else if (/WelcomeBoard/i.test(nm) && 'emissive' in m) {
+          m.emissive = new THREE.Color(0x1a181a); m.emissiveIntensity = 0.16;
+        }
+        m.needsUpdate = true;
+      }
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o); // ประตูกระจกบานคู่ตรงกลางเดินผ่านเข้าไปในโถงอาคาร 1 ได้จริง!
+      else if (isWall) {
+        if (!isFrost) registerObstacle(o, true);
+      } else if (!isDeco) {
+        registerObstacle(o, false);
+      }
+    });
+    anchor.add(ent);
+    b1EntranceGroup.updateMatrixWorld(true);
+    rebuildColliders();
+    resEnt();
+  }, undefined, (err) => {
+    console.error('โหลด model/b1_entrance.glb ไม่สำเร็จ:', err);
+    resEnt();
+  })));
+
+  // แสงสว่างโถงทางเข้าหลักอาคาร 1 (ขับตัวอักษรทอง ผนังไม้สัก ป้ายยินดีต้อนรับ และโถงกระจกชัดเจนทั้งกลางวัน-กลางคืน)
+  for (const [lx, ly, lz, di, ni] of [
+    [6.0, 5.8, -2.0, 3.6, 10.0],
+    [1.8, 5.8, -7.8, 3.8, 10.5],
+    [-2.5, 5.6, -7.8, 3.2, 9.0],
+  ]) {
+    const l = new THREE.PointLight(0xfff3dc, di, 18, 1.3);
+    l.position.set(lx, ly, lz);
+    l.userData.dayIntensity = di;
+    l.userData.nightIntensity = ni;
+    anchor.add(l);
+  }
+}
+
+// ==============================================================================
 // แนวกันตกขอบระเบียงชั้น 2-5 (อาคาร 1 & 3) + แท่นกันชนศาลาหลวงพ่อ/อนุสาวรีย์ ร.5
 // ป้องกันการวิ่งหรือกระโดดข้ามราวระเบียงร่วงตกจากชั้นสูง และป้องกันการเดินทะลุแท่นอนุสาวรีย์
 // ==============================================================================
@@ -5156,12 +5246,13 @@ function setRay(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 function pickHit(e) {
   setRay(e);
   if (model) {
-    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup];
+    const targets = [model, buddhaShrineGroup, ramaVGroup, dorm20Group, building8Group, building13Group, b2ElevGroup, b1EntranceGroup];
     const h = ray.intersectObjects(targets, true)[0];
     if (!h) return null;
     // ตรวจการคลิกที่ศาลาหลวงพ่อสวนกุหลาบ (หมุด 10), พระบรมรูป ร.5 (หมุด 23), หอพักนักกีฬา (หมุด 20), ห้องปกครอง (หมุด 8) หรือลิฟต์แก้ว อาคาร อบจ. (หมุด 2)
     let p = h.object;
     while (p) {
+      if (p === b1EntranceGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 1) };
       if (p === b2ElevGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 2) };
       if (p === buddhaShrineGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 10) };
       if (p === ramaVGroup) return { point: h.point, room: null, building: D.buildings.find(x => x.no === 23) };
