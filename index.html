@@ -907,6 +907,53 @@ function getObsCell(gx, gz, create = false) {
   return c;
 }
 
+// ---------- ช่องประตูห้องในอาคาร อบจ. (b:2) ----------
+// บานประตูในโมเดล interiors_b2 ถูกรวมไว้ใน FURN_/WALL_ (ทึบ) ทำให้ตัวละครเดินเข้าห้องไม่ได้ทุกชั้น
+// หา "บานประตู" อัตโนมัติ: แผ่นบาง (< 15 ซม.) กว้าง 0.6-0.95 ม. สูง 0.5-2.3 ม. ตั้งบนระดับพื้นชั้นใดชั้นหนึ่งของอาคาร อบจ. และอยู่บนผนังโถงทางเดิน
+// แล้วรวมบานที่อยู่ติดกันบนแนวผนังเดียวกันเป็นโซนช่องประตู — ชิ้นส่วนบาน/กระจก/มือจับที่อยู่ในโซนทั้งหมดจะไม่ชน (วงกบยังชนตามปกติ)
+const B2_BOUNDS = { x0: -108, x1: -43, z0: -165, z1: -125 };
+function findB2DoorwayZones() {
+  const fys = Object.values(D.floorY?.[2] || {});
+  if (!fys.length) return [];
+  const leaves = [], m = new THREE.Matrix4(), mw = new THREE.Matrix4(), box = new THREE.Box3();
+  for (const mesh of obstacleMeshes) {
+    if (!mesh.isInstancedMesh || !/^(FURN|WALL)_interiors_b2/.test(mesh.name)) continue;
+    const geo = mesh.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m); mw.multiplyMatrices(mesh.matrixWorld, m);
+      box.copy(geo.boundingBox).applyMatrix4(mw);
+      const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z, sy = box.max.y - box.min.y;
+      const cx = (box.min.x + box.max.x) * 0.5, cz = (box.min.z + box.max.z) * 0.5;
+      if (cx < B2_BOUNDS.x0 || cx > B2_BOUNDS.x1 || cz < B2_BOUNDS.z0 || cz > B2_BOUNDS.z1) continue;
+      if (sy < 0.5 || sy > 2.3) continue;
+      const thin = Math.min(sx, sz), wide = Math.max(sx, sz);
+      if (thin > 0.15 || wide < 0.6 || wide > 0.95) continue;
+      const fy = fys.find(y => box.min.y - y > -0.12 && box.min.y - y < 0.22); // บางห้องยกพื้นสูง ~16 ซม.
+      if (fy === undefined) continue;
+      const alongX = sx > sz;
+      // เฉพาะประตูบนผนังสองฝั่งของโถงทางเดินกลาง (z ≈ -146 ฝั่งเหนือ, z ≈ -150.2 ฝั่งใต้) — ไม่รวมบานตู้/ล็อกเกอร์ภายในห้อง
+      if (!alongX || !((cz > -146.7 && cz < -145.5) || (cz > -150.6 && cz < -149.8))) continue;
+      leaves.push({ alongX, a0: alongX ? box.min.x : box.min.z, a1: alongX ? box.max.x : box.max.z, c: alongX ? cz : cx, fy });
+    }
+  }
+  // รวมบานที่ต่อกัน (บานคู่) บนแนวผนังและชั้นเดียวกัน
+  leaves.sort((p, q) => (p.fy - q.fy) || (p.c - q.c) || (p.a0 - q.a0));
+  const zones = [];
+  for (const L of leaves) {
+    const z = zones.find(o => o.alongX === L.alongX && o.fy === L.fy && Math.abs(o.c - L.c) < 0.2 && L.a0 <= o.a1 + 0.12 && L.a1 >= o.a0 - 0.12);
+    if (z) { z.a0 = Math.min(z.a0, L.a0); z.a1 = Math.max(z.a1, L.a1); }
+    else zones.push({ ...L });
+  }
+  return zones.map(z => z.alongX
+    ? { x0: z.a0 - 0.03, x1: z.a1 + 0.03, z0: z.c - 0.22, z1: z.c + 0.22, y0: z.fy - 0.1, y1: z.fy + 2.4 }
+    : { x0: z.c - 0.22, x1: z.c + 0.22, z0: z.a0 - 0.03, z1: z.a1 + 0.03, y0: z.fy - 0.1, y1: z.fy + 2.4 });
+}
+function inDoorZone(zones, x0, x1, z0, z1, y0, y1) {
+  for (const Z of zones) if (x0 >= Z.x0 && x1 <= Z.x1 && z0 >= Z.z0 && z1 <= Z.z1 && y0 >= Z.y0 && y1 <= Z.y1) return true;
+  return false;
+}
+let B2_DOOR_ZONES = [];
+
 function buildObstacleIndex() {
   OBS_OBBS.length = 0;
   OBS_TRIS.length = 0;
@@ -921,10 +968,13 @@ function buildObstacleIndex() {
   const cLoc = new THREE.Vector3(), sLoc = new THREE.Vector3();
   const axX = new THREE.Vector3(), axY = new THREE.Vector3(), axZ = new THREE.Vector3(), ctr = new THREE.Vector3();
 
+  const doorZones = B2_DOOR_ZONES = findB2DoorwayZones();
+
   for (const mesh of obstacleMeshes) {
     const geo = mesh.geometry;
     if (!geo || !geo.attributes?.position) continue;
     if (!geo.boundingBox) geo.computeBoundingBox();
+    const isB2Furn = mesh.isInstancedMesh && doorZones.length && /^(FURN|WALL)_interiors_b2/.test(mesh.name);
 
     if (mesh.isInstancedMesh) {
       const bb = geo.boundingBox;
@@ -946,6 +996,8 @@ function buildObstacleIndex() {
         const halfZ = Math.abs(axX.z) + Math.abs(axY.z) + Math.abs(axZ.z);
         // ข้ามชิ้นส่วนตกแต่งจิ๋ว (< 5 ซม.) หรือแผ่นบางแบนที่นอนราบ
         if ((halfX < 0.03 && halfZ < 0.03) || halfY < 0.025) continue;
+        // อาคาร อบจ.: บานประตูห้องเรียน/ห้องพักครู (ชิ้นล่าง + กระจก/ชิ้นบน) ที่อยู่ภายในช่องประตู = เดินผ่านได้ (เหมือน DOOR_)
+        if (isB2Furn && inDoorZone(doorZones, ctr.x - halfX, ctr.x + halfX, ctr.z - halfZ, ctr.z + halfZ, ctr.y - halfY, ctr.y + halfY)) continue;
         // หากเป็น Instance ขนาดใหญ่ (> 8 ม.) ให้แปลงเป็นสามเหลี่ยมแนวตั้งจริงลง OBS_TRIS เพื่อไม่ให้ข้ามกำแพงหรือบล็อกพื้นที่กลวง
         if (halfX > 8 || halfZ > 8) {
           const posA = geo.attributes.position, idxA = geo.index ? geo.index.array : null;
@@ -4597,7 +4649,7 @@ function buildBalconyGuardColliders() {
 }
 
 loadRobloxModels();
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -5015,6 +5067,34 @@ function snapNav(p, tag, nodes, adj) {
   return { i, link };
 }
 
+
+// ---------- ประตูห้องเรียน/ห้องพักครู อาคาร อบจ. (ชั้น 2-5) — พิกัดกึ่งกลางช่องประตูบนผนังโถงทางเดิน [x, z] ----------
+// ใช้นำทางให้เส้นทางเดินผ่านช่องประตูจริง (เดิมลากตรงจากโถงทะลุผนังเข้าห้อง ทำให้ติดผนัง)
+// ห้องเลขท้าย 01-04 อยู่ฝั่งเหนือ (ผนัง z ≈ -145.9) และ 05-08 อยู่ฝั่งใต้ (ผนัง z ≈ -150.2) รูปแบบเดียวกันทุกชั้น
+const B2_DOOR_BY_SUFFIX = {
+  '01': [-85.98, -145.91], '02': [-74.57, -145.91], '03': [-63.03, -145.91], '04': [-51.47, -146.30],
+  '05': [-59.70, -150.16], '06': [-71.10, -150.16], '07': [-82.65, -150.16], '08': [-94.15, -150.16]
+};
+function roomDoorPoint(r) {
+  if (!r || r.b !== 2 || r.f < 2) return null;
+  const m = /^(\d{4})/.exec(r.n || ''); if (!m) return null;
+  const suf = m[1].slice(2);
+  if (r.f === 2 && suf === '02') return null; // 2202 ชั้น 2 เปิดโล่งเข้าจากโถงได้โดยตรง
+  const dd = B2_DOOR_BY_SUFFIX[suf]; if (!dd) return null;
+  const y = (D.floorY?.[r.b]?.[r.f]) ?? 1;
+  const dir = Math.sign(r.z - dd[1]) || 1; // ทิศเข้าไปด้านในห้อง (+z ฝั่งเหนือ, -z ฝั่งใต้)
+  // จุดหมายภายในห้อง: ลึกจากช่องประตูเข้าไปมากที่สุดที่ทางเดินว่าง (ไม่ชนโต๊ะ/ผนัง) 1.0-2.2 ม.
+  let depth = 1.2;
+  if (obsBuilt) {
+    for (const dpt of [2.2, 1.8, 1.4, 1.0]) {
+      const fy = groundAt(dd[0], dd[1] + dir * dpt, y + 1.2, false);
+      if (Math.abs(fy - y) > 0.4) continue;
+      if (!sweepCapsule(dd[0], dd[1] - dir * 0.6, y, 0, dir, dpt + 0.6)) { depth = dpt; break; }
+    }
+  }
+  return { door: { x: dd[0], y, z: dd[1] }, corr: { x: dd[0], y, z: r.cz ?? -148 }, inside: { x: dd[0], y, z: dd[1] + dir * depth } };
+}
+
 let route = null;
 function computeRoute(dest) {
   const nodes = NAV.nodes.map(o => ({ ...o })), adj = [];
@@ -5032,7 +5112,12 @@ function computeRoute(dest) {
   let startExitPts = [];
   let snapStartPt = sp;
   let startTag = startRoom ? `${startRoom.b}:${startRoom.f}` : (startBld ? `${startBld.bNo}:${startBld.floor}` : (sp.y > 3.5 ? null : 'g'));
-  if (startRoom && startRoom.cx !== undefined && startRoom.cz !== undefined) {
+  const startDoor = startRoom ? roomDoorPoint(startRoom) : null;
+  if (startDoor) {
+    // เริ่มจากในห้องอาคาร อบจ.: เดินไปหน้าช่องประตู -> ผ่านประตู -> ออกโถงทางเดิน
+    startExitPts.push(startDoor.inside, startDoor.door, startDoor.corr);
+    snapStartPt = startDoor.corr;
+  } else if (startRoom && startRoom.cx !== undefined && startRoom.cz !== undefined) {
     const sy = (D.floorY?.[startRoom.b]?.[startRoom.f]) ?? sp.y;
     const sCorr = { x: startRoom.cx, y: sy, z: startRoom.cz };
     const sDoor = findDoorwayPoint(sCorr, sp);
@@ -5047,12 +5132,20 @@ function computeRoute(dest) {
   if (dest.room) {
     const r = dest.room, y = (D.floorY && D.floorY[r.b] && D.floorY[r.b][r.f]) ?? 1;
     // เส้นทางเดินตามทางเดิน -> หน้าประตู (cx, cz) -> กึ่งกลางช่องประตูที่เปิดโล่ง -> เข้าไปภายในห้องเรียน (r.x, r.z)
-    const corrPt = { x: r.cx ?? r.x, y, z: r.cz ?? r.z };
-    endPt = { x: r.x, y, z: r.z };
-    const dWay = findDoorwayPoint(corrPt, endPt);
-    doorPts.push(corrPt);
-    if (dWay?.c2) doorPts.push(dWay.c2);
-    if (dWay?.mid) doorPts.push(dWay.mid);
+    const rDoor = roomDoorPoint(r);
+    let corrPt;
+    if (rDoor) {
+      // อาคาร อบจ.: โถงทางเดินหน้าประตู -> กึ่งกลางช่องประตู -> จุดว่างภายในห้อง (ไม่ลากทะลุผนัง/โต๊ะเรียน)
+      corrPt = rDoor.corr; endPt = rDoor.inside;
+      doorPts.push(corrPt, rDoor.door);
+    } else {
+      corrPt = { x: r.cx ?? r.x, y, z: r.cz ?? r.z };
+      endPt = { x: r.x, y, z: r.z };
+      const dWay = findDoorwayPoint(corrPt, endPt);
+      doorPts.push(corrPt);
+      if (dWay?.c2) doorPts.push(dWay.c2);
+      if (dWay?.mid) doorPts.push(dWay.mid);
+    }
     T = snapNav(corrPt, r.b + ':' + r.f, nodes, adj) || snapNav(corrPt, null, nodes, adj);
     const b = D.buildings.find(x => x.no === r.b); name = `${r.n} (${b ? b.name + ' ' : ''}ชั้น ${r.f})`;
   } else {
