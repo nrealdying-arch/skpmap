@@ -1359,6 +1359,10 @@ async function loadRobloxModels() {
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/library_entrance.glb?v=1', 'B1LibraryEntrance', {   // ทางเข้าห้องสมุด: ซุ้มชมพูบานเย็น โลโก้ ตัวอักษรนูน LIBRARY ประตูกระจกบานเลื่อนคู่ หน้าต่างกลม ป้ายไม้แขวน
+        hide: { WALL_structure_i438: [18, 19, 20], FURN_structure_i438: [55], FURN_structure_i17: [302] },
+        cut: [{ re: /^WALL_structure_m81$/, x0: -55.1, x1: -54.2, y0: 0.5, y1: 7.5, z0: -24.0, z1: -14.4 }],
+        lights: [[-53.6, 4.4, -19.5, 0.9, 2.0, 6.0], [-56.2, 3.2, -19.5, 0.7, 1.6, 5.0]] });
       buildChristmasFlagpole();   // ซุ้มคริสต์มาสหน้าเสาธง (model/christmas_flagpole.glb) เดินลอดซุ้มโค้งเข้าไปข้างในได้
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
@@ -3620,6 +3624,21 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       if (!ids) return;
       for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
       o.instanceMatrix.needsUpdate = true;
+    });
+  }
+  if (opts.cut && model) {   // ตัดสามเหลี่ยมของ Mesh รวมชิ้นเดิมที่อยู่ในกล่องที่กำหนด (ทำให้เสื่อมสภาพ)
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry.index) return;
+      const boxes = opts.cut.filter(c => c.re.test(o.name)); if (!boxes.length) return;
+      const pos = o.geometry.attributes.position, idx = o.geometry.index.array; let n = 0;
+      for (let t = 0; t < idx.length; t += 3) {
+        vA.fromBufferAttribute(pos, idx[t]).applyMatrix4(o.matrixWorld); vB.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(o.matrixWorld); vC.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(o.matrixWorld);
+        const cx = (vA.x + vB.x + vC.x) / 3, cy = (vA.y + vB.y + vC.y) / 3, cz = (vA.z + vB.z + vC.z) / 3;
+        if (boxes.some(c => cx > c.x0 && cx < c.x1 && cy > c.y0 && cy < c.y1 && cz > c.z0 && cz < c.z1)) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
+      }
+      if (n) o.geometry.index.needsUpdate = true;
     });
   }
   customModelPromises.push(new Promise((res) => new GLTFLoader().load(url, (gltf) => {
