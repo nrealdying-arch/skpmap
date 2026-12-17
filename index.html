@@ -5346,7 +5346,7 @@ function buildCom4Room() {
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=4mo', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=5mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
