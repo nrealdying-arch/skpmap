@@ -3972,29 +3972,46 @@ function loadSculptedGLB(url, groupName, opts = {}) {
 const b1CorridorGroup = new THREE.Group();
 b1CorridorGroup.name = 'B1ElevatorCorridor';
 scene.add(b1CorridorGroup);
-const B1_CORRIDOR_HIDE = { WALL_interiors_b1_i440: [37], WALL_structure_i440: [21], DOOR_structure_i17: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19], DOOR_structure_i494: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] };
+const B1_CORRIDOR_HIDE = { WALL_interiors_b1_i440: [37], WALL_structure_i440: [19, 21, 22], DOOR_structure_i17: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19], DOOR_structure_i494: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] };
 function buildB1ElevatorCorridor() {
   if (b1CorridorGroup.children.length) return;
-  // ซ่อนแท่นทึบสีน้ำตาลเดิมในช่องเว้า และวงกบ/บานประตูเทาเดิมปลายทางเดิน (แทนด้วยประตูกระจกใหม่)
+  // ซ่อนแท่นทึบสีน้ำตาลเดิมในช่องเว้า ผนังกั้นเดิมระหว่างห้องอำนวยการ-ห้องพัสดุ และวงกบ/บานประตูเดิม (แทนด้วยประตูและกระจกใสใหม่)
   onModelParts((model) => {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    model.updateMatrixWorld(true);
     model.traverse(o => {
       const ids = o.isInstancedMesh && B1_CORRIDOR_HIDE[o.name];
-      if (!ids) return;
-      for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
-      o.instanceMatrix.needsUpdate = true; o.boundingSphere = null; o.boundingBox = null;
+      if (ids) {
+        for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
+        o.instanceMatrix.needsUpdate = true; o.boundingSphere = null; o.boundingBox = null;
+      }
+      // ตัดบานประตูทึบเดิมในช่องเชื่อมห้องอำนวยการ-ห้องพัสดุ (X[-68.5..-66.5], Y[1.0..4.2], Z[99.1..99.8])
+      if (o.isMesh && !o.isInstancedMesh && o.geometry.index && /^DOOR_structure_m(7|31)$/.test(o.name)) {
+        if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
+        const pos = o.geometry.attributes.position, idx = o.geometry.index.array; let n = 0;
+        for (let t = 0; t < idx.length; t += 3) {
+          vA.fromBufferAttribute(pos, idx[t]).applyMatrix4(o.matrixWorld);
+          vB.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(o.matrixWorld);
+          vC.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(o.matrixWorld);
+          const cx = (vA.x + vB.x + vC.x) / 3, cy = (vA.y + vB.y + vC.y) / 3, cz = (vA.z + vB.z + vC.z) / 3;
+          if (cx > -68.5 && cx < -66.5 && cy > 1.0 && cy < 4.2 && cz > 99.1 && cz < 99.8) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
+        }
+        if (n) o.geometry.index.needsUpdate = true;
+      }
     });
   });
   const cLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=3mo', (gltf) => {
+  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=4mo', (gltf) => {
     const g = gltf.scene;
     g.name = 'B1ElevatorCorridor_SculptedGLB';
     g.traverse(o => {
       if (!o.isMesh) return;
       const nm = o.name || o.parent?.name || '';
-      const isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm), isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
       const isGlass = /Glass|Transom/i.test(nm), isDecal = /Text|Sticker/i.test(nm);
-      o.userData.role = isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      if (isGlass || isDecal || /Barrier|Frost/.test(nm)) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
       o.castShadow = !IS_MOBILE && isWall && !isGlass;   // เงาเฉพาะผนัง (ลดภาระ shadow map จากเฟอร์นิเจอร์ชิ้นเล็ก)
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
@@ -4009,7 +4026,8 @@ function buildB1ElevatorCorridor() {
         m.needsUpdate = true;
       }
       if (isGlass || isDecal) o.renderOrder = 2;
-      if (isDoor) doorMeshes.push(o);
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
       else if (isWall) registerObstacle(o, true);
       else if (isFurn) registerObstacle(o, false);   // ซุ้มพระบรมรูป แท่น เสาโซ่กั้น เคาน์เตอร์พัสดุ
     });
