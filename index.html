@@ -1359,6 +1359,11 @@ async function loadRobloxModels() {
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/b1_dome_corridor.glb?v=1', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
+        hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+        hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
+        cut: [{ re: /^DOOR_interiors_b1_m113$|^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
+        lights: [[11.85, 3.7, 91.0, 1.0, 2.2, 7.0], [11.85, 3.7, 99.0, 1.0, 2.2, 7.0]] });
       loadSculptedGLB('model/library_interior.glb?v=1', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
         hideBox: [{ re: /^(FURN|WALL|DOOR)_interiors_b1_/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
                   { re: /^FURN_structure_i438$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 5.2, z0: -24.5, z1: -14.3 }],   // รั้วระแนงเทาเข้มเดิมในห้องสมุด
