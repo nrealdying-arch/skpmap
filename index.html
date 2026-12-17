@@ -3722,6 +3722,8 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
         m.side = THREE.DoubleSide;
+      // ดัชนีสามเหลี่ยม (index accessor) ในไฟล์บีบอัดถูกใช้ร่วมกันหลาย Mesh — ต้องแยกสำเนาก่อนแก้ ไม่งั้นผนังชิ้นอื่นที่ใช้ดัชนีเดียวกันจะหายไปครึ่งหนึ่ง (เห็นเป็นแผ่นสามเหลี่ยม/ช่องโหว่)
+      if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
         if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         if (/Barrier/.test(nm)) { m.colorWrite = false; m.depthWrite = false; o.castShadow = false; o.receiveShadow = false; }
         else if (isGlass) { m.transparent = true; m.opacity = 0.18; m.depthWrite = false; }
@@ -4999,6 +5001,7 @@ function buildAcademicFacade() {
     academicFacadeGroup.add(fac);
     academicFacadeGroup.updateMatrixWorld(true);
     rebuildColliders();
+      if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
     resA();
   }, undefined, (err) => {
     console.error('โหลด model/academic_facade.glb ไม่สำเร็จ:', err);
