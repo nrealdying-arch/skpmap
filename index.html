@@ -1358,6 +1358,7 @@ async function loadRobloxModels() {
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
+      loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
       buildChristmasFlagpole();   // ซุ้มคริสต์มาสหน้าเสาธง (model/christmas_flagpole.glb) เดินลอดซุ้มโค้งเข้าไปข้างในได้
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
@@ -3606,6 +3607,60 @@ function buildB1JanitorCloset() {
   }
 }
 
+
+// ---------- ตัวโหลดโมเดลปั้นเสริมแบบทั่วไป (พิกัดโลก) : WALK_/WALL_/FURN_/DOOR_/DECO_ + วัสดุกระจก/สติกเกอร์/ป้าย ----------
+const sculptedGroups = {};
+function loadSculptedGLB(url, groupName, opts = {}) {
+  if (sculptedGroups[groupName]) return sculptedGroups[groupName];
+  const grp = new THREE.Group(); grp.name = groupName; scene.add(grp); sculptedGroups[groupName] = grp;
+  if (opts.hide && model) {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    model.traverse(o => {
+      const ids = o.isInstancedMesh && opts.hide[o.name];
+      if (!ids) return;
+      for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
+      o.instanceMatrix.needsUpdate = true;
+    });
+  }
+  customModelPromises.push(new Promise((res) => new GLTFLoader().load(url, (gltf) => {
+    const g = gltf.scene; g.name = groupName + '_SculptedGLB';
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name || o.parent?.name || '';
+      const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm), isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
+      const isGlass = /Glass|Transom/i.test(nm), isDecal = /Text|Sticker|Emblem|Letter/i.test(nm), isCurtain = /Curtain|Blind/i.test(nm);
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
+      o.receiveShadow = !IS_MOBILE && !isGlass;
+      for (const m of [].concat(o.material)) {
+        m.side = THREE.DoubleSide;
+        if (m.map && !IS_MOBILE) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        if (/Barrier/.test(nm)) { m.colorWrite = false; m.depthWrite = false; o.castShadow = false; o.receiveShadow = false; }
+        else if (isGlass) { m.transparent = true; m.opacity = 0.18; m.depthWrite = false; }
+        else if (isCurtain) { m.transparent = true; m.opacity = 0.7; m.depthWrite = false; }
+        else if (/Frost/.test(nm)) { m.transparent = true; m.opacity = 0.75; }
+        else if (isDecal) { m.transparent = true; m.alphaTest = 0.08; m.depthWrite = false; }
+        if (/Marble/i.test(nm) && 'emissive' in m) { m.emissive = new THREE.Color(0x141414); m.emissiveIntensity = 0.12; }
+        if (/Sign|Plaque|Backdrop|Portrait|NamePlate|Emblem|Poster|Board/.test(nm) && m.map && 'emissive' in m) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; }
+        m.needsUpdate = true;
+      }
+      if (isGlass || isDecal || isCurtain) o.renderOrder = 2;
+      if (isWalk) registerWalkable(o);
+      else if (isDoor) doorMeshes.push(o);
+      else if (isWall) registerObstacle(o, true);
+      else if (isFurn) registerObstacle(o, false);
+    });
+    grp.add(g); grp.updateMatrixWorld(true);
+    rebuildColliders();
+    res();
+  }, undefined, (err) => { console.error('โหลด ' + url + ' ไม่สำเร็จ:', err); res(); })));
+  for (const L of (opts.lights || [])) {
+    const [lx, ly, lz, di, ni, dist, col] = L;
+    const pl = new THREE.PointLight(col || 0xfff1dc, di, dist, 1.6);
+    pl.position.set(lx, ly, lz); pl.userData.dayIntensity = di; pl.userData.nightIntensity = ni; grp.add(pl);
+  }
+  return grp;
+}
 
 // ---------- โถงทางเดินข้างลิฟต์ ชั้น 1 อาคารเฉลิมพระเกียรติ (model/b1_elevator_corridor.glb) ----------
 // ช่องเว้าข้างลิฟต์ X[-66.34..-62.88] Z[87.13..88.17]: ซุ้มไม้พระบรมรูป ร.5 + กระจกเงา + ฐานพรมแดง + เสาสเตนเลสยอดทองคล้องโซ่
