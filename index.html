@@ -1359,6 +1359,12 @@ async function loadRobloxModels() {
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/library_interior.glb?v=1', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
+        hideBox: [{ re: /^(FURN|WALL|DOOR)_interiors_b1_/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
+                  { re: /^FURN_structure_i438$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 5.2, z0: -24.5, z1: -14.3 }],   // รั้วระแนงเทาเข้มเดิมในห้องสมุด
+        cut: [{ re: /^(FURN|WALL)_interiors_b1_|^WALK_FLOOR_interiors_b1_m18$/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
+              { re: /^WALL_structure_m37$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 2.4, z0: -24.6, z1: -14.3 }],
+        lights: [[-63, 4.2, -18, 1.2, 2.6, 10], [-63, 4.2, -6, 1.2, 2.6, 10], [-63, 4.2, 5, 1.0, 2.4, 9]] });
       loadSculptedGLB('model/library_entrance.glb?v=1', 'B1LibraryEntrance', {   // ทางเข้าห้องสมุด: ซุ้มชมพูบานเย็น โลโก้ ตัวอักษรนูน LIBRARY ประตูกระจกบานเลื่อนคู่ หน้าต่างกลม ป้ายไม้แขวน
         hide: { WALL_structure_i438: [18, 19, 20], FURN_structure_i438: [55], FURN_structure_i17: [302] },
         cut: [{ re: /^WALL_structure_m81$/, x0: -55.1, x1: -54.2, y0: 0.5, y1: 7.5, z0: -24.0, z1: -14.4 }],
@@ -3624,6 +3630,21 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       if (!ids) return;
       for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
       o.instanceMatrix.needsUpdate = true;
+    });
+  }
+  if (opts.hideBox && model) {   // ซ่อน Instance เดิมที่จุดศูนย์กลางอยู่ในกล่องที่กำหนด
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), m4 = new THREE.Matrix4(), c = new THREE.Vector3();
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      if (!o.isInstancedMesh) return;
+      const boxes = opts.hideBox.filter(b => b.re.test(o.name)); if (!boxes.length) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const lc = o.geometry.boundingBox.getCenter(new THREE.Vector3()); let n = 0;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld); c.copy(lc).applyMatrix4(m4);
+        if (boxes.some(b => c.x > b.x0 && c.x < b.x1 && c.y > b.y0 && c.y < b.y1 && c.z > b.z0 && c.z < b.z1)) { o.setMatrixAt(i, zero); n++; }
+      }
+      if (n) o.instanceMatrix.needsUpdate = true;
     });
   }
   if (opts.cut && model) {   // ตัดสามเหลี่ยมของ Mesh รวมชิ้นเดิมที่อยู่ในกล่องที่กำหนด (ทำให้เสื่อมสภาพ)
