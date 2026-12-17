@@ -808,7 +808,26 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 class GLTFLoader extends GLTFLoaderBase {
   constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); }
   load(url, onLoad, onProgress, onError) {   // ทำเครื่องหมายวัสดุจากไฟล์โมเดล เพื่อสลับเป็นวัสดุเบา (Lambert) ในโหมดประหยัด
-    return super.load(url, (gltf) => { gltf.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.userData.fromGLTF = true; }); onLoad && onLoad(gltf); }, onProgress, onError);
+    return super.load(url, (gltf) => { gltf.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.userData.fromGLTF = true; trackGLTFTextures(m); } }); onLoad && onLoad(gltf); }, onProgress, onError);
+  }
+}
+// ประหยัดแรม: รูปภาพในไฟล์ .glb ถูกถอดรหัสเป็น ImageBitmap ค้างอยู่ในหน่วยความจำ "ซ้ำ" กับสำเนาบนการ์ดจอ
+// -> จดว่า Texture ไหนอัปโหลดขึ้น GPU แล้ว และเมื่อทุก Texture ที่ใช้รูปเดียวกันอัปโหลดครบ ให้ปิด (close) ImageBitmap คืนแรมทันที
+const _texSources = new Map();   // Source -> Set<Texture>
+function _texUploaded(t) { t.userData._gpu = true; _texSweepDue = true; }
+function trackGLTFTextures(m) {
+  for (const k in m) { const t = m[k]; if (!t || !t.isTexture || t.userData._trk) continue;
+    t.userData._trk = true; const prev = t.onUpdate; t.onUpdate = prev ? (x) => { prev(x); _texUploaded(x); } : _texUploaded;
+    let set = _texSources.get(t.source); if (!set) _texSources.set(t.source, set = new Set()); set.add(t); }
+}
+let _texSweepDue = false, _texSweepT = 0, _texFreed = 0;
+function releaseUploadedImages(dt) {
+  _texSweepT -= dt; if (_texSweepT > 0 || !_texSweepDue) return; _texSweepT = 4; _texSweepDue = false;
+  for (const [src, set] of _texSources) {
+    const d = src.data; if (!(typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap)) { _texSources.delete(src); continue; }
+    let all = true; for (const t of set) if (!t.userData._gpu) { all = false; break; }
+    if (!all) continue;
+    _texFreed += d.width * d.height * 4; d.close(); _texSources.delete(src);
   }
 }
 // InstancedMesh: ไม่นับชิ้นที่ซ่อนไว้ (scale 0 / ย้ายไปใต้ดิน) ตอนคำนวณขอบเขต — เดิมขอบเขตใหญ่หลายพันเมตรทำให้ frustum culling ใช้ไม่ได้และต้องวาดทุกชิ้นทุกเฟรม
@@ -5488,7 +5507,7 @@ $('rotateGo').addEventListener('click', () => { enterFullscreen(); dismissRotate
 (_portraitMQ.addEventListener ? _portraitMQ.addEventListener('change', updateRotateTip) : _portraitMQ.addListener(updateRotateTip));
 addEventListener('orientationchange', () => setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); updateRotateTip(); }, 250));
 { let _rt = 0; const _rtI = setInterval(() => { updateRotateTip(); if (++_rt > 40) clearInterval(_rtI); }, 1500); }
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -5513,7 +5532,7 @@ function updateLabels() {
 // ---------- เลือกอาคาร / แสดงรายละเอียดห้องเรียน ----------
 let selected = null, highlight = null, activeRoom = null;
 function setHighlight(b) {
-  if (highlight) { scene.remove(highlight); highlight.geometry.dispose(); highlight = null; }
+  if (highlight) { scene.remove(highlight); highlight.geometry.dispose(); highlight.material.dispose(); highlight = null; }
   if (!b || model) return;
   const r = RT.get(b); let has = false; r.group.traverse(o => { if (o.isMesh) has = true; });
   if (!has) return;
@@ -6042,7 +6061,8 @@ function computeRoute(dest) {
 
 const routeFx = new THREE.Group(); scene.add(routeFx);
 function drawRoute() {
-  for (const c of [...routeFx.children]) { routeFx.remove(c); c.geometry?.dispose(); }
+  const _oldM = new Set(); for (const c of [...routeFx.children]) { routeFx.remove(c); c.geometry?.dispose(); if (c.material) _oldM.add(c.material); }
+  for (const m of _oldM) m.dispose();
   if (!route) return;
   const lift = new THREE.Vector3(0, 0.3, 0), lp = new THREE.CurvePath();
   for (const c of route.path.curves) lp.add(new THREE.LineCurve3(c.v1.clone().add(lift), c.v2.clone().add(lift)));
@@ -7010,7 +7030,7 @@ function updateMascot(eye, dt, t) {
   const g = eye.y - EYE_H;
   mascot.position.set(eye.x, g, eye.z); mascot.rotation.y = yaw;
   const v = mascotPrev ? Math.hypot(eye.x - mascotPrev.x, eye.z - mascotPrev.z) / Math.max(dt, 1e-3) : 0;
-  mascotPrev = eye.clone();
+  mascotPrev = (mascotPrev || new THREE.Vector3()).copy(eye);
   if (!isGrounded) {
     // ท่ากระโดดกลางอากาศ: กางแขนขึ้นเล็กน้อย + งอขา
     MJ.legL.rotation.x += (0.45 - MJ.legL.rotation.x) * Math.min(1, dt * 14);
@@ -7036,7 +7056,7 @@ function updateMascot(eye, dt, t) {
 function flyMascot(eye, dt, t) {
   cape.visible = true; mascotGround = null;
   const v = mascotPrev ? eye.distanceTo(mascotPrev) / Math.max(dt, 1e-3) : 0;
-  mascotPrev = eye.clone();
+  mascotPrev = (mascotPrev || new THREE.Vector3()).copy(eye);
   flyK += (Math.min(1, v / 6) - flyK) * Math.min(1, dt * 3);
   const hover = 1 - flyK;
   mascot.position.set(eye.x, eye.y - 1.35 * PLAYER_SCALE + Math.sin(t * 1.8) * 0.07 * hover, eye.z);
@@ -7085,7 +7105,8 @@ function updateLightBudget(dt) {
 let _cullT = 0; const _cullParts = [];
 function updateInteriorCulling(dt) {
   _cullT -= dt; if (_cullT > 0 || !model) return; _cullT = 0.25;
-  if (_cullParts.length !== model.children.filter(c => /^interiors_/i.test(c.name)).length) {
+  let nInt = 0; for (const c of model.children) if (/^interiors_/i.test(c.name)) nInt++;
+  if (_cullParts.length !== nInt) {
     _cullParts.length = 0;
     for (const c of model.children) if (/^interiors_/i.test(c.name)) { const vis = c.visible; c.visible = true; _cullParts.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); c.visible = vis; }
   }
@@ -7180,6 +7201,7 @@ function loop() {
   updateInteriorCulling(dt);
   updateLiteMaterials(dt);
   updateSculptCulling(dt);
+  releaseUploadedImages(dt);
   if (renderer.shadowMap.enabled) {
     if (QP().shadows === 2) { if (++_shadowTick >= (walking ? 3 : 8)) { _shadowTick = 0; renderer.shadowMap.needsUpdate = true; } }
     else { _shadowSigT -= dt; if (_shadowSigT <= 0) { _shadowSigT = 1; const sig = sceneSignature(); if (sig !== _shadowSig) { _shadowSig = sig; renderer.shadowMap.needsUpdate = true; } } }
@@ -7190,12 +7212,14 @@ function loop() {
   if (eye) { camera.position.copy(eye); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); }
 }
 // เพดานเฟรมเรต: ข้ามเฟรมเมื่อยังไม่ถึงเวลา (ลดภาระการ์ดจอ/ความร้อนบนมือถือ) และลดเหลือ 20 FPS เมื่อไม่มีการขยับ/อนิเมชันเกิน 3 วินาที
-let _lastFrameAt = 0, _idleT = 0, _lastCamSig = '';
+let _lastFrameAt = 0, _idleT = 0, _lastCam = [1e9, 1e9, 1e9, 9, 9, -1];
 function frame(now) {
   requestAnimationFrame(frame);
   const cap = QP().fps;
-  const cp = camera.position, sig = cp.x.toFixed(2) + cp.y.toFixed(2) + cp.z.toFixed(2) + camera.quaternion.x.toFixed(3) + camera.quaternion.y.toFixed(3) + (walking ? 1 : 0);
-  if (sig !== _lastCamSig || fly || dive || ap || (b1Elev && b1Elev.state !== 'idle') || (b2Elev && b2Elev.state !== 'idle') || Object.values(keys).some(Boolean)) { _idleT = 0; _lastCamSig = sig; }
+  const cp = camera.position, cq = camera.quaternion;
+  const moved = Math.abs(cp.x - _lastCam[0]) > 0.005 || Math.abs(cp.y - _lastCam[1]) > 0.005 || Math.abs(cp.z - _lastCam[2]) > 0.005 || Math.abs(cq.x - _lastCam[3]) > 0.0005 || Math.abs(cq.y - _lastCam[4]) > 0.0005 || (walking ? 1 : 0) !== _lastCam[5];
+  let keyDown = false; for (const k in keys) if (keys[k]) { keyDown = true; break; }
+  if (moved || fly || dive || ap || (b1Elev && b1Elev.state !== 'idle') || (b2Elev && b2Elev.state !== 'idle') || keyDown) { _idleT = 0; _lastCam[0] = cp.x; _lastCam[1] = cp.y; _lastCam[2] = cp.z; _lastCam[3] = cq.x; _lastCam[4] = cq.y; _lastCam[5] = walking ? 1 : 0; }
   const effCap = (_idleT > 3 && !walking) ? Math.min(cap || 60, 20) : cap;
   if (effCap && now - _lastFrameAt < 1000 / effCap - 2) return;
   _idleT += Math.min(0.1, (now - _lastFrameAt) / 1000); _lastFrameAt = now;
