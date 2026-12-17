@@ -1359,6 +1359,9 @@ async function loadRobloxModels() {
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/b1_rear_door.glb?v=1', 'B1RearDoor', {   // ประตูกระจกบานคู่ด้านหลังชั้น 1 (ฝั่งลานหญ้า/โดม): ผนังล่างฟ้าอมเทา แถบหน้าต่าง กันสาดแดง กระถางต้นไม้ คอยล์ร้อนแอร์ 2 เครื่อง
+        hide: { WALL_structure_i440: [32, 34] },
+        cut: [{ re: /^(DOOR_exterior_m32|DOOR_exterior_m96|FURN_exterior_m99|FURN_exterior_m0|FURN_exterior_m100|FURN_interiors_b1_m130|FURN_interiors_b1_m27|FURN_interiors_b1_m43|WALL_structure_m67)$/, x0: -43.6, x1: -41.0, y0: -0.6, y1: 5.6, z0: 103.5, z1: 135.6 }] });
       loadSculptedGLB('model/b1_dome_corridor.glb?v=1', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
         hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
         hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
@@ -3675,6 +3678,8 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm), isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
       const isGlass = /Glass|Transom/i.test(nm), isDecal = /Text|Sticker|Emblem|Letter/i.test(nm), isCurtain = /Curtain|Blind/i.test(nm);
       o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      // วัสดุที่ถูกปรับความโปร่งใส ให้แยกสำเนาเฉพาะ Mesh นั้น (ไม่ให้กรอบ/คิ้วที่ใช้วัสดุร่วมกันโปร่งใสตามไปด้วย)
+      if (isGlass || isDecal || isCurtain || /Barrier|Frost/.test(nm)) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
       o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
