@@ -269,7 +269,7 @@
   <button class="tb" data-act="road">🛣️ ถนน</button>
   <button class="tb" data-act="list">📋 รายการ</button>
   <button class="tb" data-act="photo">📷 รูปจริง</button>
-  <button class="tb" data-act="gfx">⚙️ กราฟิก: สูง</button>
+  <button class="tb" data-act="gfx" title="สลับคุณภาพภาพ ลื่นไหล / ปกติ / คมชัด">⚙️ ภาพ: ปกติ</button>
   <button class="tb" data-act="edit">✏️ แก้ไข</button>
 </div>
 
@@ -754,25 +754,33 @@ $('schoolSub').textContent = D.school.subtitle;
 const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance' });
-let hiGfx = !IS_MOBILE;
-renderer.setPixelRatio(hiGfx ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.35));
+// ---------- ระดับคุณภาพภาพ 3 ระดับ: 0 = ลื่นไหล, 1 = ปกติ, 2 = คมชัด (มือถือ/แท็บเล็ตเริ่มที่ลื่นไหล คอมพิวเตอร์เริ่มที่ปกติ) ----------
+const QUALITY_PRESETS = [
+  { name: 'ลื่นไหล', pr: 1.0, prMin: 0.7, shadows: false, shadowMap: 512, lights: 3, cullNear: 30, cullWalk: 45, fogNear: 320, fogFar: 1300, far: 1700 },
+  { name: 'ปกติ', pr: 1.25, prMin: 0.85, shadows: true, shadowMap: 1024, lights: 6, cullNear: 45, cullWalk: 70, fogNear: 450, fogFar: 1300, far: 2200 },
+  { name: 'คมชัด', pr: 1.5, prMin: 1.0, shadows: true, shadowMap: 2048, lights: 10, cullNear: 70, cullWalk: 110, fogNear: 550, fogFar: 1400, far: 3500 }
+];
+let QUALITY = IS_MOBILE ? 0 : 1;
+try { const q = parseInt(localStorage.getItem('skp-quality'), 10); if (q >= 0 && q <= 2) QUALITY = q; } catch (e) {}
+const QP = () => QUALITY_PRESETS[QUALITY];
+const qualityMaxPR = () => Math.min(devicePixelRatio || 1, QP().pr);
+let hiGfx = QP().shadows;
+renderer.setPixelRatio(qualityMaxPR());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = hiGfx;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // อัปเดต shadow map เป็นช่วง ๆ (ไม่ต้องวาดเงาใหม่ทุกเฟรม)
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('หน่วยความจำกราฟิกเต็ม — กรุณารีเฟรชหน้าเว็บ', 5000); });
-if (IS_MOBILE) {
-  const gfxBtn = document.querySelector('.tb[data-act="gfx"]');
-  if (gfxBtn) gfxBtn.textContent = '⚙️ กราฟิก: ต่ำ (มือถือ)';
-}
+{ const gfxBtn = document.querySelector('.tb[data-act="gfx"]'); if (gfxBtn) gfxBtn.textContent = '⚙️ ภาพ: ' + QP().name; }
 
 const scene = new THREE.Scene();
 const DAY_SKY = new THREE.Color(0xcfe3f3), NIGHT_SKY = new THREE.Color(0x0b1424);
 scene.background = DAY_SKY.clone();
-scene.fog = new THREE.Fog(DAY_SKY.clone(), 550, 1400);
+scene.fog = new THREE.Fog(DAY_SKY.clone(), QP().fogNear, QP().fogFar);
 
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 3500);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, QP().far);
 const HOME_POS = new THREE.Vector3(240, 165, 110), HOME_TGT = new THREE.Vector3(-15, 6, 10);
 camera.position.copy(HOME_POS);
 const controls = new OrbitControls(camera, canvas);
@@ -787,7 +795,7 @@ const hemi = new THREE.HemisphereLight(0xf0f7ff, 0x9aa896, 1.35);
 const sun = new THREE.DirectionalLight(0xfffdf8, 2.0);
 sun.position.set(160, 290, 140);
 sun.castShadow = hiGfx;
-sun.shadow.mapSize.set(IS_MOBILE ? 1024 : 2048, IS_MOBILE ? 1024 : 2048);
+sun.shadow.mapSize.set(QP().shadowMap, QP().shadowMap);
 Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 20, far: 900 });
 sun.shadow.bias = -0.0005;
 const fillLight = new THREE.DirectionalLight(0xdbe9ff, 0.55);
@@ -3709,7 +3717,7 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
       // วัสดุที่ถูกปรับความโปร่งใส ให้แยกสำเนาเฉพาะ Mesh นั้น (ไม่ให้กรอบ/คิ้วที่ใช้วัสดุร่วมกันโปร่งใสตามไปด้วย)
       if (isGlass || isDecal || isCurtain || /Barrier|Frost/.test(nm)) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
-      o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
+      o.castShadow = !IS_MOBILE && isWall && !isGlass;   // เงาเฉพาะผนัง (ลดภาระ shadow map จากเฟอร์นิเจอร์ชิ้นเล็ก)
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
         m.side = THREE.DoubleSide;
@@ -3771,7 +3779,7 @@ function buildB1ElevatorCorridor() {
       const isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
       const isGlass = /Glass|Transom/i.test(nm), isDecal = /Text|Sticker/i.test(nm);
       o.userData.role = isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
-      o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
+      o.castShadow = !IS_MOBILE && isWall && !isGlass;   // เงาเฉพาะผนัง (ลดภาระ shadow map จากเฟอร์นิเจอร์ชิ้นเล็ก)
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
         m.side = THREE.DoubleSide;
@@ -5020,7 +5028,7 @@ function buildAcademicInterior() {
       const isGlass = /Glass/i.test(nm);
       const isCurtain = /Curtain(?!Rod)/i.test(nm);
       o.userData.role = isWalk ? 'walk' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
-      o.castShadow = !IS_MOBILE && (isFurn || isWall) && !isGlass;
+      o.castShadow = !IS_MOBILE && isWall && !isGlass;   // เงาเฉพาะผนัง (ลดภาระ shadow map จากเฟอร์นิเจอร์ชิ้นเล็ก)
       o.receiveShadow = !IS_MOBILE && !isGlass;
       for (const m of [].concat(o.material)) {
         m.side = THREE.DoubleSide;
@@ -6425,12 +6433,20 @@ function setNight(on) {
   }
 }
 
-function setGfx(hi) {
-  hiGfx = hi;
-  renderer.setPixelRatio(hi ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.35));
-  renderer.shadowMap.enabled = hi; sun.castShadow = hi;
+function setQuality(q) {
+  QUALITY = q; const p = QP();
+  try { localStorage.setItem('skp-quality', String(q)); } catch (e) {}
+  hiGfx = p.shadows;
+  renderer.setPixelRatio(qualityMaxPR());
+  renderer.shadowMap.enabled = p.shadows; sun.castShadow = p.shadows;
+  if (sun.shadow.mapSize.x !== p.shadowMap) { sun.shadow.mapSize.set(p.shadowMap, p.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  scene.fog.near = p.fogNear; scene.fog.far = p.fogFar;
+  camera.far = p.far; camera.updateProjectionMatrix();
+  scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });   // คอมไพล์ shader ใหม่ตามจำนวนไฟ/เงา
   renderer.setSize(innerWidth, innerHeight);
+  _lightT = 0;
 }
+function setGfx(hi) { setQuality(hi ? 2 : 0); }
 
 // ---------- โหมดแก้ไข ----------
 let editing = false;
@@ -6591,7 +6607,7 @@ $('toolbar').addEventListener('click', (e) => {
     case 'road': document.body.classList.toggle('hide-road', !on); setBtn(act, on); break;
     case 'list': if (togglePanel('list', 'list')) { renderList(); $('info').classList.remove('show'); } break;
     case 'photo': if (togglePanel('gallery', 'photo')) renderGallery(); break;
-    case 'gfx': setGfx(!hiGfx); b.textContent = '⚙️ กราฟิก: ' + (hiGfx ? 'สูง' : 'ต่ำ'); break;
+    case 'gfx': setQuality((QUALITY + 1) % 3); b.textContent = '⚙️ ภาพ: ' + QP().name; toast('คุณภาพภาพ: ' + QP().name + (QUALITY === 0 ? ' (ประหยัดการ์ดจอ เล่นลื่นที่สุด)' : QUALITY === 2 ? ' (ภาพคมชัด ใช้การ์ดจอมากขึ้น)' : ''), 2200); break;
     case 'edit':
       editing = on; setBtn(act, on); $('editor').classList.toggle('show', on); $('info').classList.remove('show');
       if (on) { $('list').classList.remove('show'); setBtn('list', false); }
@@ -6810,7 +6826,6 @@ function flyMascot(eye, dt, t) {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 // ---------- ประสิทธิภาพการเรนเดอร์ ----------
 // 1) เปิดไฟ PointLight เฉพาะดวงที่ใกล้กล้องจำนวนคงที่ (ทุกดวงที่เปิดอยู่เพิ่มภาระ shader ของทุกวัสดุ; จำนวนคงที่ = ไม่ต้องคอมไพล์ shader ใหม่)
-const LIGHT_BUDGET = IS_MOBILE ? 4 : 8;
 let _lightPool = [], _lightPoolT = 0, _lightT = 0;
 const _lpos = new THREE.Vector3();
 function ancestorsVisible(o) { for (let p = o.parent; p; p = p.parent) if (!p.visible) return false; return true; }
@@ -6827,7 +6842,8 @@ function updateLightBudget(dt) {
     l.getWorldPosition(_lpos); l.userData._d = _lpos.distanceToSquared(cp); cand.push(l);
   }
   cand.sort((a, b) => a.userData._d - b.userData._d);
-  for (let i = 0; i < cand.length; i++) cand[i].visible = i < LIGHT_BUDGET;
+  const budget = QP().lights;
+  for (let i = 0; i < cand.length; i++) cand[i].visible = i < budget;
 }
 // 2) ซ่อนโมเดลภายในอาคาร (เฟอร์นิเจอร์จำนวนมาก) เมื่อกล้องอยู่ไกลจากอาคารนั้น — มองจากมุมสูงไม่เห็นอยู่แล้ว ลดสามเหลี่ยมที่ต้องวาดหลายล้านชิ้น
 let _cullT = 0; const _cullParts = [];
@@ -6837,7 +6853,7 @@ function updateInteriorCulling(dt) {
     _cullParts.length = 0;
     for (const c of model.children) if (/^interiors_/i.test(c.name)) { const vis = c.visible; c.visible = true; _cullParts.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); c.visible = vis; }
   }
-  const lim = walking ? 70 : 45;
+  const lim = walking ? QP().cullWalk : QP().cullNear;
   for (const p of _cullParts) p.obj.visible = p.box.distanceToPoint(camera.position) < lim;
 }
 // 3) ปรับความละเอียดเรนเดอร์อัตโนมัติตามเฟรมเรต (มือถือ/เครื่องแรงน้อยไม่กระตุก)
@@ -6847,7 +6863,7 @@ function updateDynamicResolution() {
   if (document.hidden || ft > 0.5) { _frT = 0; _frN = 0; _frMax = 0; return; }   // ข้ามช่วงสลับแท็บ/ค้างชั่วคราว
   _frT += ft; _frN++; if (_frT < 2.5) return;
   const fps = _frN / _frT; _frT = 0; _frN = 0;
-  const maxPR = hiGfx ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.35), minPR = IS_MOBILE ? 0.7 : 0.9;
+  const maxPR = qualityMaxPR(), minPR = Math.min(maxPR, QP().prMin);
   let pr = renderer.getPixelRatio();
   if (fps < 28 && pr > minPR + 0.01) pr = Math.max(minPR, pr - 0.15);
   else if (fps > 55 && pr < maxPR - 0.01) pr = Math.min(maxPR, pr + 0.1);
@@ -6855,6 +6871,7 @@ function updateDynamicResolution() {
   renderer.setPixelRatio(pr);
 }
 const _tmpFwd = new THREE.Vector3(), _tmpRgt = new THREE.Vector3(), _tmpEye = new THREE.Vector3(), _tmpDir = new THREE.Vector3(), _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+let _shadowTick = 0;
 const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
@@ -6925,6 +6942,7 @@ function loop() {
   updateLabels();
   updateLightBudget(dt);
   updateInteriorCulling(dt);
+  if (renderer.shadowMap.enabled && (++_shadowTick >= (walking ? 2 : 6))) { _shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
   updateDynamicResolution();
   renderer.render(scene, camera);
   if (eye) { camera.position.copy(eye); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); }
