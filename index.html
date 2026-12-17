@@ -1579,7 +1579,7 @@ async function loadRobloxModels() {
         ],
         lights: [[-62.5, 3.9, -44.5, 0.7, 1.6, 6.0], [-67.6, 3.9, -44.5, 0.7, 1.6, 6.0], [-66.5, 3.9, -118.0, 0.9, 1.8, 9.0], [-72.5, 3.9, -118.5, 0.8, 1.6, 8.0]]
       });
-      loadSculptedGLB('model/b1_admin_wall.glb?v=2mo', 'B1AdminWall', { cut: [{ re: /^(WALL|FURN)_structure_m(67|33)$/, x0: -65.8, x1: -62.6, y0: 2.8, y1: 7.3, z0: 93.8, z1: 99.6 }], lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/b1_admin_wall.glb?v=2mo', 'B1AdminWall', { hideBox: [{ re: /^WALL_structure_i438$/, x0: -54.6, x1: -54.3, y0: 2.6, y1: 3.8, z0: 63.5, z1: 65.0 }], cut: [{ re: /^(WALL|FURN)_structure_m(67|33)$/, x0: -65.8, x1: -62.6, y0: 2.8, y1: 7.3, z0: 93.8, z1: 99.6 }], lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
       loadSculptedGLB('model/b1_f2_techcenter.glb?v=2mo', 'B1F2TechCenter', {   // ชั้น 2: ผนัง Technology Center (โลโก้ ตัวอักษรนูน แถบเฉียง หน้าต่าง/ประตูบานเลื่อน) + ห้อง 1201 ผนังส้ม ประตูไม้ + ทางเดินหน้าห้องน้ำ
         hide: { DOOR_interiors_b1_i16: [35, 36, 37, 38, 39, 40] },
         hideBox: [{ re: /^FURN_structure_i3562$/, x0: -92, x1: -54, y0: 8.0, y1: 11.0, z0: 58, z1: 80 },
@@ -3257,7 +3257,7 @@ function buildPRLobby() {
   })));
 
   // โหลดเฟอร์นิเจอร์และพื้นลายไม้ภายในห้องประชาสัมพันธ์ทั้ง 4 โซน (model/pr_interior.glb) วางร่วมแกนกับโถงประตูบานคู่
-  customModelPromises.push(new Promise((resPRI) => prLoader.load('model/pr_interior.glb?v=2mo', (gltf) => {
+  customModelPromises.push(new Promise((resPRI) => prLoader.load('model/pr_interior.glb?v=3mo', (gltf) => {
     const interior = gltf.scene;
     interior.name = 'PRInterior_SculptedGLB';
     interior.traverse(o => {
@@ -3286,6 +3286,8 @@ function buildPRLobby() {
       }
     });
     anchor.add(interior);
+    const extLight = new THREE.PointLight(0xfff4e6, 1.2, 7.0, 1.5);   // ไฟมุมรับรอง/ตู้โชว์รางวัล ส่วนที่ขยายใหม่ (local x 6.5..10.5)
+    extLight.position.set(8.4, 3.2, -2.1); extLight.userData.dayIntensity = 1.2; extLight.userData.nightIntensity = 2.6; anchor.add(extLight);
     prLobbyGroup.updateMatrixWorld(true);
     rebuildColliders();
     resPRI();
