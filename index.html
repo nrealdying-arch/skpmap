@@ -1520,6 +1520,12 @@ async function loadRobloxModels() {
       // แนวล็อกร้านอาหาร 1-16 (8 ล็อก ผนังฝั่งตะวันตกของโรงอาหาร) — ล็อกเหนือสุดสร้างเพิ่มใหม่สำหรับร้าน 1-2
       // อาคารใหม่กำลังก่อสร้าง (หมุด 21): อาคารเรียน 4 ชั้นหลังคากระเบื้องดินเผาบนแนวสนามหญ้าทิศเหนือ แทนอาคาร Modern House เดิม
       // + เปิดแนวกำแพงระหว่างลานจอดรถกับสนามหญ้า (ลานปูบล็อก + ขั้นอิฐแดงเชื่อมถนน)
+      // ชั้น 1 หน้าห้องน้ำนักเรียน (ผนัง X=-80 ปลายโถงประชาสัมพันธ์): แยกประตูห้องน้ำหญิง/ชาย ตรงช่องประตูผนังใน + ป้ายชื่อ + สัญลักษณ์ ; ย้ายบอร์ดดำ/ม้านั่งไม่ให้บังประตู
+      loadSculptedGLB('model/b1_f1_restroom.glb?v=1mo', 'B1F1Restroom', {
+        hideBox: [{ re: /^WALL_structure_i17$/, x0: -80.1, x1: -79.8, y0: 3.5, y1: 6.0, z0: 76.5, z1: 86.0 },
+                  { re: /^WALL_interiors_b1_i494$/, x0: -79.9, x1: -79.7, y0: 3.0, y1: 3.5, z0: 79.5, z1: 80.0 }],
+        cut: [{ re: /^(FURN|WALL)_interiors_b1_m(94|13|124)$/, x0: -79.82, x1: -78.3, y0: 0.6, y1: 2.9, z0: 77.3, z1: 81.9 }]
+      });
       loadSculptedGLB('model/new_building21.glb?v=2mo', 'NewBuilding21', {
         hideBox: [
           { re: /^(FURN|WALL|DOOR|WALK_FLOOR)_exterior_i\d+$/, x0: -104.0, x1: -70.5, y0: 0.2, y1: 16.0, z0: -267.0, z1: -234.0 },   // อาคาร Modern House เดิม
@@ -3201,7 +3207,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=8mo', (gltf) => {
+  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=9mo', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
