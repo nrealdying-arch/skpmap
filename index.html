@@ -1538,6 +1538,7 @@ async function loadRobloxModels() {
       loadSculptedGLB('model/b1_f2_techcenter.glb?v=1mo', 'B1F2TechCenter', {   // ชั้น 2: ผนัง Technology Center (โลโก้ ตัวอักษรนูน แถบเฉียง หน้าต่าง/ประตูบานเลื่อน) + ห้อง 1201 ผนังส้ม ประตูไม้ + ทางเดินหน้าห้องน้ำ
         hide: { DOOR_interiors_b1_i16: [35, 36, 37, 38, 39, 40] },
         hideBox: [{ re: /^FURN_structure_i3562$/, x0: -92, x1: -54, y0: 8.0, y1: 11.0, z0: 58, z1: 80 },
+                  { re: /^WALL_structure_i3896$/, x0: -52.5, x1: -50.0, y0: 9.5, y1: 11.5, z0: 86.5, z1: 86.9 },   // ผนังปิดปลายโถงส้มหน้าห้องคอม 4 -> เปิดเป็นทางเข้าจากหน้า Technology Center
                   { re: /^(FURN|DOOR)_interiors_b1_/, x0: -56.0, x1: -53.6, y0: 8.3, y1: 10.5, z0: 62.2, z1: 64.3 }],   // โต๊ะคอมเดิมที่ขวางหลังประตูห้อง 1201
         cut: [{ re: /^DOOR_interiors_b1_m139$|^DOOR_interiors_b1_m140$/, x0: -55.0, x1: -54.0, y0: 8.3, y1: 10.4, z0: 73.0, z1: 76.1 },
               { re: /^DOOR_structure_m7$/, x0: -55.0, x1: -54.2, y0: 8.3, y1: 10.4, z0: 62.3, z1: 63.9 },
@@ -5344,7 +5345,7 @@ function buildCom4Room() {
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=3mo', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=4mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
@@ -5823,6 +5824,9 @@ const NAV = { nodes: [], edges: [] };
   const c4Zone1 = n(-55.0, fy(1, 2), 102.6, '1:2'); // ทางเดินกลางห้องใหญ่
   const c4Zone2 = n(-55.0, fy(1, 2), 130.4, '1:2'); // ผ่านประตูบานเลื่อนกระจกเข้าห้องเล็กด้านหลัง
   e(b1[2].WC, c4Hall0); e(c4Hall0, c4Door1); e(c4Door1, c4In); e(c4In, c4Front); e(c4Front, c4Zone1); e(c4Zone1, c4Zone2);
+  // ทางเข้าใหม่: หน้า Technology Center -> โถงส้ม (ผนังปลายโถงเปิดแล้ว) -> ช่องประตูข้างผนัง TECHNOLOGY -> ลานหน้าชั้นเรียน
+  const c4TC = n(-51.2, fy(1, 2), 84.0, '1:2'), c4Alc = n(-50.15, fy(1, 2), 98.6, '1:2');
+  e(c4Hall0, c4TC); e(c4TC, c4Alc); e(c4Alc, c4Front);
 
   // อาคาร 3 โรงอาหาร / หอประชุม (x = -73, z = -118..-42)
   const b3 = {};
