@@ -351,11 +351,11 @@ window.MAP_DATA = {
     ground: { w: 460, d: 620 },
     /* โมเดล 3 มิติจาก Roblox Studio แยกไฟล์ย่อย (ใช้ World Origin เดียวกันทุกไฟล์) */
     models: [
-      "model/structure.glb?v=21",
-      "model/exterior.glb?v=18",
-      "model/interiors_b1.glb?v=13",
-      "model/interiors_b2.glb?v=6",
-      "model/interiors_b3.glb?v=6"
+      "model/structure.glb?v=21mo",
+      "model/exterior.glb?v=18mo",
+      "model/interiors_b1.glb?v=13mo",
+      "model/interiors_b2.glb?v=6mo",
+      "model/interiors_b3.glb?v=6mo"
     ],
     /* ข้อความบนหลังคาตามภาพถ่ายทางอากาศจริง (คำนวณพิกัดและเวกเตอร์ตั้งฉากแนบสนิทกับความลาดเอียงหลังคาทั้ง 3 ผืน) */
     roofTexts: [
@@ -703,7 +703,10 @@ window.MAP_DATA = {
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader as GLTFLoaderBase } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+// ตัวโหลด glTF ที่รองรับไฟล์บีบอัด EXT_meshopt_compression (โมเดลหลักถูกบีบอัดเพื่อลดเวลาโหลดแผนที่)
+class GLTFLoader extends GLTFLoaderBase { constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); } }
 // ขนาดตัวละครผู้เล่น (ลดลง 10% = 0.9 เท่าของเดิม) และระดับสายตาจากพื้น (เดิม 1.6 ม. -> 1.44 ม.)
 const PLAYER_SCALE = 0.9;
 const EYE_H = 1.6 * PLAYER_SCALE;
@@ -878,6 +881,9 @@ D.buildings.forEach(addBuilding);
 
 // ---------- โมเดล 3 มิติ Multi-Part จาก Roblox Studio ----------
 let model = null;
+// งานซ่อน/ตัดชิ้นส่วนเดิมของโมเดลหลัก: เก็บไว้ทำซ้ำกับไฟล์ที่โหลดเข้ามาทีหลัง (ภายในอาคารที่ทยอยโหลดบนมือถือ/โหลดแบบก้าวหน้า)
+const modelOps = [];
+function onModelParts(fn) { modelOps.push(fn); if (model) fn(model); }
 const walkableMeshes = [];   // พื้นอาคาร, ทางเดิน, บันได, ลานภายนอก, พื้นลิฟต์ (ใช้กับ groundAt)
 const wallMeshes = [];       // ผนังและเสาหลัก
 const doorMeshes = [];       // ประตูห้องเรียนและทางเข้า (ยกเว้นไม่กันชน เพื่อให้เดินเข้าห้องได้)
@@ -1330,6 +1336,7 @@ async function loadRobloxModels() {
       else registerObstacle(o, false);
     });
     root.add(part);
+    if (model) { part.updateMatrixWorld(true); for (const fn of modelOps) fn(part); }   // ไฟล์ที่โหลดตามมาทีหลัง: ทำงานซ่อน/ตัดชิ้นส่วนซ้ำให้ครบ
   };
 
   const loadOne = (url, onProg) => new Promise((resolve, reject) => {
@@ -1358,8 +1365,8 @@ async function loadRobloxModels() {
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
-      loadSculptedGLB('model/b1_admin_wall.glb?v=1', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
-      loadSculptedGLB('model/b1_f2_techcenter.glb?v=1', 'B1F2TechCenter', {   // ชั้น 2: ผนัง Technology Center (โลโก้ ตัวอักษรนูน แถบเฉียง หน้าต่าง/ประตูบานเลื่อน) + ห้อง 1201 ผนังส้ม ประตูไม้ + ทางเดินหน้าห้องน้ำ
+      loadSculptedGLB('model/b1_admin_wall.glb?v=1mo', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
+      loadSculptedGLB('model/b1_f2_techcenter.glb?v=1mo', 'B1F2TechCenter', {   // ชั้น 2: ผนัง Technology Center (โลโก้ ตัวอักษรนูน แถบเฉียง หน้าต่าง/ประตูบานเลื่อน) + ห้อง 1201 ผนังส้ม ประตูไม้ + ทางเดินหน้าห้องน้ำ
         hide: { DOOR_interiors_b1_i16: [35, 36, 37, 38, 39, 40] },
         hideBox: [{ re: /^FURN_structure_i3562$/, x0: -92, x1: -54, y0: 8.0, y1: 11.0, z0: 58, z1: 80 },
                   { re: /^(FURN|DOOR)_interiors_b1_/, x0: -56.0, x1: -53.6, y0: 8.3, y1: 10.5, z0: 62.2, z1: 64.3 }],   // โต๊ะคอมเดิมที่ขวางหลังประตูห้อง 1201
@@ -1367,24 +1374,24 @@ async function loadRobloxModels() {
               { re: /^DOOR_structure_m7$/, x0: -55.0, x1: -54.2, y0: 8.3, y1: 10.4, z0: 62.3, z1: 63.9 },
               { re: /^WALL_structure_m37$/, x0: -54.7, x1: -53.4, y0: 8.3, y1: 10.8, z0: 61.0, z1: 65.5 }],   // ไม้กระดานตอกขวางประตูเดิม
         lights: [[-68.0, 11.6, 81.5, 0.9, 2.0, 9.0], [-52.6, 11.6, 74.5, 0.8, 1.8, 7.0], [-52.6, 11.6, 63.0, 0.8, 1.8, 7.0]] });
-      loadSculptedGLB('model/muankularb_hall.glb?v=1', 'B1MuankularbHall', {   // ห้องประชุมมวลกุหลาบ 1104: ประตูกระจกบานคู่ระแนงไม้ ป้ายห้อง โต๊ะประชุมตัวยู เก้าอี้ ฝ้าหลุม โคมระย้า โปรเจกเตอร์
+      loadSculptedGLB('model/muankularb_hall.glb?v=1mo', 'B1MuankularbHall', {   // ห้องประชุมมวลกุหลาบ 1104: ประตูกระจกบานคู่ระแนงไม้ ป้ายห้อง โต๊ะประชุมตัวยู เก้าอี้ ฝ้าหลุม โคมระย้า โปรเจกเตอร์
         hide: { DOOR_interiors_b1_i527: [13, 14, 15], DOOR_interiors_b1_i45: [9, 10, 11, 12, 13, 14, 15, 16, 17], DOOR_interiors_b1_i438: [17], FURN_interiors_b1_i438: [140, 141], FURN_interiors_b1_i1727: [8, 9, 10, 11, 12, 13, 14, 15] },
         lights: [[22.3, 3.8, 93.0, 1.2, 2.6, 8.0], [22.3, 3.8, 99.4, 1.2, 2.6, 8.0], [19.6, 3.6, 87.6, 0.6, 1.4, 4.0]] });
-      loadSculptedGLB('model/b1_rear_door.glb?v=1', 'B1RearDoor', {   // ประตูกระจกบานคู่ด้านหลังชั้น 1 (ฝั่งลานหญ้า/โดม): ผนังล่างฟ้าอมเทา แถบหน้าต่าง กันสาดแดง กระถางต้นไม้ คอยล์ร้อนแอร์ 2 เครื่อง
+      loadSculptedGLB('model/b1_rear_door.glb?v=1mo', 'B1RearDoor', {   // ประตูกระจกบานคู่ด้านหลังชั้น 1 (ฝั่งลานหญ้า/โดม): ผนังล่างฟ้าอมเทา แถบหน้าต่าง กันสาดแดง กระถางต้นไม้ คอยล์ร้อนแอร์ 2 เครื่อง
         hide: { WALL_structure_i440: [32, 34] },
         cut: [{ re: /^(DOOR_exterior_m32|DOOR_exterior_m96|FURN_exterior_m99|FURN_exterior_m0|FURN_exterior_m100|FURN_interiors_b1_m130|FURN_interiors_b1_m27|FURN_interiors_b1_m43|WALL_structure_m67)$/, x0: -43.6, x1: -41.0, y0: -0.6, y1: 5.6, z0: 103.5, z1: 135.6 }] });
-      loadSculptedGLB('model/b1_dome_corridor.glb?v=1', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
+      loadSculptedGLB('model/b1_dome_corridor.glb?v=1mo', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
         hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
         hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
         cut: [{ re: /^DOOR_interiors_b1_m113$|^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
         lights: [[11.85, 3.7, 91.0, 1.0, 2.2, 7.0], [11.85, 3.7, 99.0, 1.0, 2.2, 7.0]] });
-      loadSculptedGLB('model/library_interior.glb?v=1', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
+      loadSculptedGLB('model/library_interior.glb?v=1mo', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
         hideBox: [{ re: /^(FURN|WALL|DOOR)_interiors_b1_/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
                   { re: /^FURN_structure_i438$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 5.2, z0: -24.5, z1: -14.3 }],   // รั้วระแนงเทาเข้มเดิมในห้องสมุด
         cut: [{ re: /^(FURN|WALL)_interiors_b1_|^WALK_FLOOR_interiors_b1_m18$/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
               { re: /^WALL_structure_m37$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 2.4, z0: -24.6, z1: -14.3 }],
         lights: [[-63, 4.2, -18, 1.2, 2.6, 10], [-63, 4.2, -6, 1.2, 2.6, 10], [-63, 4.2, 5, 1.0, 2.4, 9]] });
-      loadSculptedGLB('model/library_entrance.glb?v=1', 'B1LibraryEntrance', {   // ทางเข้าห้องสมุด: ซุ้มชมพูบานเย็น โลโก้ ตัวอักษรนูน LIBRARY ประตูกระจกบานเลื่อนคู่ หน้าต่างกลม ป้ายไม้แขวน
+      loadSculptedGLB('model/library_entrance.glb?v=1mo', 'B1LibraryEntrance', {   // ทางเข้าห้องสมุด: ซุ้มชมพูบานเย็น โลโก้ ตัวอักษรนูน LIBRARY ประตูกระจกบานเลื่อนคู่ หน้าต่างกลม ป้ายไม้แขวน
         hide: { WALL_structure_i438: [18, 19, 20], FURN_structure_i438: [55], FURN_structure_i17: [302] },
         cut: [{ re: /^WALL_structure_m81$/, x0: -55.1, x1: -54.2, y0: 0.5, y1: 7.5, z0: -24.0, z1: -14.4 }],
         lights: [[-53.6, 4.4, -19.5, 0.9, 2.0, 6.0], [-56.2, 3.2, -19.5, 0.7, 1.6, 5.0]] });
@@ -1434,19 +1441,28 @@ async function loadRobloxModels() {
       buildObstacleIndex();
       toast('โหลดภายในห้องเรียนครบทุกอาคารแล้ว — เดินสำรวจได้เลย!', 2600);
     } else {
-      const progress = new Array(files.length).fill(0);
+      // เดสก์ท็อป: โหลดโครงสร้าง+ภายนอกพร้อมกันก่อน แสดงแผนที่ทันที แล้วโหลดภายในทุกอาคารแบบขนานตามมา (ไม่บล็อกหน้าจอโหลด)
+      const coreFiles = files.filter(f => !/interiors_/i.test(f));
+      const intFiles = files.filter(f => /interiors_/i.test(f));
+      const progress = new Array(coreFiles.length).fill(0);
       const updateProgress = () => {
-        const pct = Math.round(progress.reduce((a, b) => a + b, 0) / files.length * 100);
+        const pct = Math.round(progress.reduce((a, b) => a + b, 0) / Math.max(1, coreFiles.length) * 100);
         const bar = $('loadBar'), msg = $('loadMsg');
         if (bar) bar.style.width = Math.max(5, pct) + '%';
-        if (msg) msg.textContent = `กำลังโหลดโมเดลโรงเรียน 3 มิติ (${files.length} ส่วน)… ${pct}%`;
+        if (msg) msg.textContent = `กำลังโหลดโมเดลโรงเรียน 3 มิติ… ${pct}%`;
       };
-      const gltfs = await Promise.all(files.map((url, idx) => loadOne(url, (ev) => {
+      const intPromises = intFiles.map(url => loadOne(url).catch(e => { console.warn('โหลดภายในไม่สำเร็จ:', url, e); return null; }));
+      const gltfs = await Promise.all(coreFiles.map((url, idx) => loadOne(url, (ev) => {
         if (ev.total) { progress[idx] = ev.loaded / ev.total; updateProgress(); }
       }).then(g => { progress[idx] = 1; updateProgress(); return g; })));
-      for (let i = 0; i < gltfs.length; i++) attachPart(gltfs[i], files[i]);
+      for (let i = 0; i < gltfs.length; i++) attachPart(gltfs[i], coreFiles[i]);
       finishScene();
       $('loading')?.remove();
+      const ints = await Promise.all(intPromises);
+      for (let i = 0; i < ints.length; i++) if (ints[i]) { attachPart(ints[i], intFiles[i]); }
+      model.updateMatrixWorld(true);
+      rebuildColliders(true);
+      for (const [b, r] of RT) r.top = modelTop(b);
       toast(`โหลดโมเดล Roblox ครบ ${files.length} ส่วนแล้ว — เดินเข้าสำรวจห้องเรียนได้เลย!`, 3200);
     }
   } catch (err) {
@@ -2285,7 +2301,7 @@ function buildBuddhaShrine() {
   shrine.add(lpAnchor);
   {
     const lpLoader = new GLTFLoader();
-    customModelPromises.push(new Promise((resLP) => lpLoader.load('model/luangpho.glb?v=1', (gltf) => {
+    customModelPromises.push(new Promise((resLP) => lpLoader.load('model/luangpho.glb?v=1mo', (gltf) => {
       const statue = gltf.scene;
       statue.name = 'LuangPhoSuankularb_SculptedGLB';
       statue.position.set(0, 0, 0);
@@ -2403,7 +2419,7 @@ function buildRamaVMonument() {
   // 1) โหลดโมเดล 3 มิติพระบรมรูปรัชกาลที่ 5 องค์ใหม่ (ปั้นละเอียด 35,066 tris จากวิดีโอรอบด้าน 360° ด้วย Blender 5.3)
   //    จุดหมุน Pivot อยู่ที่กึ่งกลางฐานล่างสุดของแผ่นฐานสำริด วางแนบสนิทบนแท่นฐาน Statue base (y = 3.48 ม.) พอดี
   const statueLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resR5) => statueLoader.load('model/rama5.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resR5) => statueLoader.load('model/rama5.glb?v=1mo', (gltf) => {
     const statue = gltf.scene;
     statue.name = 'KingRamaV_SculptedGLB';
     statue.position.set(0, 3.48, 0);
@@ -2591,7 +2607,7 @@ function buildBuddhaPavilion() {
   buddhaPavilionGroup.add(anchor);
 
   const bsLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resBS) => bsLoader.load('model/buddha_shrine.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resBS) => bsLoader.load('model/buddha_shrine.glb?v=1mo', (gltf) => {
     const bs = gltf.scene;
     bs.name = 'BuddhaShrine_SculptedGLB';
     bs.traverse(o => {
@@ -2641,7 +2657,7 @@ function buildTeacherHouse3() {
   teacherHouse3Group.add(anchor);
 
   const th3Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resTH3) => th3Loader.load('model/teacher_house3.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resTH3) => th3Loader.load('model/teacher_house3.glb?v=1mo', (gltf) => {
     const th = gltf.scene;
     th.name = 'TeacherHouse3_SculptedGLB';
     th.traverse(o => {
@@ -2700,7 +2716,7 @@ function buildTeacherHouse2() {
   teacherHouse2Group.add(anchor);
 
   const th2Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resTH2) => th2Loader.load('model/teacher_house2.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resTH2) => th2Loader.load('model/teacher_house2.glb?v=1mo', (gltf) => {
     const th = gltf.scene;
     th.name = 'TeacherHouse2_SculptedGLB';
     th.traverse(o => {
@@ -2761,7 +2777,7 @@ function buildTeacherHouse1() {
   teacherHouse1Group.add(anchor);
 
   const thLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resTH) => thLoader.load('model/teacher_house1.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resTH) => thLoader.load('model/teacher_house1.glb?v=1mo', (gltf) => {
     const th = gltf.scene;
     th.name = 'TeacherHouse1_SculptedGLB';
     th.traverse(o => {
@@ -2820,7 +2836,7 @@ function buildAthletesDorm20() {
   dorm20Group.add(anchor);
 
   const dormLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resDorm) => dormLoader.load('model/dorm20.glb?v=3', (gltf) => {
+  customModelPromises.push(new Promise((resDorm) => dormLoader.load('model/dorm20.glb?v=3mo', (gltf) => {
     const dorm = gltf.scene;
     dorm.name = 'AthletesDorm20_SculptedGLB';
     dorm.traverse(o => {
@@ -2895,7 +2911,7 @@ function buildRoseGardenCafe() {
   cafeGroup.add(anchor);
 
   const cafeLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resCafe) => cafeLoader.load('model/cafe.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resCafe) => cafeLoader.load('model/cafe.glb?v=1mo', (gltf) => {
     const cafe = gltf.scene;
     cafe.name = 'RoseGardenCafe_SculptedGLB';
     cafe.traverse(o => {
@@ -2976,7 +2992,7 @@ function buildPRLobby() {
   prLobbyGroup.add(anchor);
 
   const prLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=8', (gltf) => {
+  customModelPromises.push(new Promise((resPRL) => prLoader.load('model/pr_lobby.glb?v=8mo', (gltf) => {
     const lobby = gltf.scene;
     lobby.name = 'PRLobby_SculptedGLB';
     lobby.traverse(o => {
@@ -3026,7 +3042,7 @@ function buildPRLobby() {
   })));
 
   // โหลดเฟอร์นิเจอร์และพื้นลายไม้ภายในห้องประชาสัมพันธ์ทั้ง 4 โซน (model/pr_interior.glb) วางร่วมแกนกับโถงประตูบานคู่
-  customModelPromises.push(new Promise((resPRI) => prLoader.load('model/pr_interior.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resPRI) => prLoader.load('model/pr_interior.glb?v=2mo', (gltf) => {
     const interior = gltf.scene;
     interior.name = 'PRInterior_SculptedGLB';
     interior.traverse(o => {
@@ -3099,7 +3115,7 @@ function buildBuilding8() {
   building8Group.add(anchor);
 
   const b8Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resB8) => b8Loader.load('model/building8.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resB8) => b8Loader.load('model/building8.glb?v=2mo', (gltf) => {
     const b8 = gltf.scene;
     b8.name = 'Building8_SculptedGLB';
     b8.traverse(o => {
@@ -3167,7 +3183,7 @@ function buildBuilding13() {
   building13Group.add(anchor);
 
   const b13Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resB13) => b13Loader.load('model/building13.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resB13) => b13Loader.load('model/building13.glb?v=1mo', (gltf) => {
     const b13 = gltf.scene;
     b13.name = 'Building13_SculptedGLB';
     b13.traverse(o => {
@@ -3237,7 +3253,7 @@ function buildStaniRuammit() {
   ruammitGroup.add(anchor);
 
   const rmLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resRM) => rmLoader.load('model/ruammit.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resRM) => rmLoader.load('model/ruammit.glb?v=1mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'StaniRuammit_SculptedGLB';
     rm.traverse(o => {
@@ -3593,7 +3609,7 @@ scene.add(b1JanitorGroup);
 function buildB1JanitorCloset() {
   if (b1JanitorGroup.children.length) return;
   const jLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resJ) => jLoader.load('model/janitor_room_b1.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resJ) => jLoader.load('model/janitor_room_b1.glb?v=1mo', (gltf) => {
     const room = gltf.scene;
     room.name = 'JanitorRoomB1_SculptedGLB';
     room.traverse(o => {
@@ -3642,6 +3658,7 @@ const sculptedGroups = {};
 function loadSculptedGLB(url, groupName, opts = {}) {
   if (sculptedGroups[groupName]) return sculptedGroups[groupName];
   const grp = new THREE.Group(); grp.name = groupName; scene.add(grp); sculptedGroups[groupName] = grp;
+  onModelParts((model) => {
   if (opts.hide && model) {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     model.traverse(o => {
@@ -3681,6 +3698,7 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       if (n) o.geometry.index.needsUpdate = true;
     });
   }
+  });
   customModelPromises.push(new Promise((res) => new GLTFLoader().load(url, (gltf) => {
     const g = gltf.scene; g.name = groupName + '_SculptedGLB';
     g.traverse(o => {
@@ -3734,7 +3752,7 @@ const B1_CORRIDOR_HIDE = { WALL_interiors_b1_i440: [37], DOOR_structure_i17: [10
 function buildB1ElevatorCorridor() {
   if (b1CorridorGroup.children.length) return;
   // ซ่อนแท่นทึบสีน้ำตาลเดิมในช่องเว้า และวงกบ/บานประตูเทาเดิมปลายทางเดิน (แทนด้วยประตูกระจกใหม่)
-  if (model) {
+  onModelParts((model) => {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     model.traverse(o => {
       const ids = o.isInstancedMesh && B1_CORRIDOR_HIDE[o.name];
@@ -3742,9 +3760,9 @@ function buildB1ElevatorCorridor() {
       for (const i of ids) if (i < o.count) o.setMatrixAt(i, zero);
       o.instanceMatrix.needsUpdate = true;
     });
-  }
+  });
   const cLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=1mo', (gltf) => {
     const g = gltf.scene;
     g.name = 'B1ElevatorCorridor_SculptedGLB';
     g.traverse(o => {
@@ -3805,7 +3823,7 @@ function buildChristmasFlagpole() {
   anchor.rotation.y = -2.39;   // +X ท้องถิ่น (ด้านหน้าซุ้ม) -> ทิศโลก (-0.73, 0, +0.68)
   christmasGroup.add(anchor);
   const xLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resX) => xLoader.load('model/christmas_flagpole.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resX) => xLoader.load('model/christmas_flagpole.glb?v=2mo', (gltf) => {
     const xm = gltf.scene;
     xm.name = 'ChristmasFlagpole_SculptedGLB';
     xm.traverse(o => {
@@ -4819,7 +4837,7 @@ function buildBuilding1Entrance() {
   b1EntranceGroup.add(anchor);
 
   const entLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resEnt) => entLoader.load('model/b1_entrance.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resEnt) => entLoader.load('model/b1_entrance.glb?v=1mo', (gltf) => {
     const ent = gltf.scene;
     ent.name = 'B1Entrance_SculptedGLB';
     ent.traverse(o => {
@@ -4919,7 +4937,7 @@ const ACAD_OLD_DOOR_INST = { DOOR_interiors_b1_i438: [19], DOOR_interiors_b1_i52
 function buildAcademicFacade() {
   if (academicFacadeGroup.children.length) return;
   // ซ่อนบานประตูเทาเดิมหน้าห้องวิชาการ (ซ้อนอยู่หลังประตูบานเลื่อนใหม่)
-  if (model) {
+  onModelParts((model) => {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     model.traverse(o => {
       const ids = o.isInstancedMesh && ACAD_OLD_DOOR_INST[o.name];
@@ -4940,9 +4958,9 @@ function buildAcademicFacade() {
       }
       if (cut) o.geometry.index.needsUpdate = true;
     });
-  }
+  });
   const aLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resA) => aLoader.load('model/academic_facade.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resA) => aLoader.load('model/academic_facade.glb?v=1mo', (gltf) => {
     const fac = gltf.scene;
     fac.name = 'AcademicFacade_SculptedGLB';
     fac.traverse(o => {
@@ -4990,7 +5008,7 @@ scene.add(academicInteriorGroup);
 function buildAcademicInterior() {
   if (academicInteriorGroup.children.length) return;
   const iLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resI) => iLoader.load('model/academic_interior.glb?v=2', (gltf) => {
+  customModelPromises.push(new Promise((resI) => iLoader.load('model/academic_interior.glb?v=2mo', (gltf) => {
     const room = gltf.scene;
     room.name = 'AcademicInterior_SculptedGLB';
     room.traverse(o => {
@@ -5049,7 +5067,7 @@ function buildChokularbRoom() {
   chokularbRoomGroup.add(anchor);
 
   const chokLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resChok) => chokLoader.load('model/chokularb_interior.glb?v=1', (gltf) => {
+  customModelPromises.push(new Promise((resChok) => chokLoader.load('model/chokularb_interior.glb?v=1mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Chokularb_SculptedGLB';
     rm.traverse(o => {
@@ -5138,7 +5156,7 @@ function buildCom4Room() {
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=3', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=3mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
@@ -6400,9 +6418,8 @@ function setNight(on) {
   indoorLight.distance = on ? 38 : 30;
   stars.visible = on;
   nightLights.visible = on;
-  for (const grp of [buddhaShrineGroup, ramaVGroup, dorm20Group, teacherHouse1Group, teacherHouse2Group, teacherHouse3Group, buddhaPavilionGroup, cafeGroup, prLobbyGroup, building8Group, building13Group, ruammitGroup, campusPolishGroup]) {
-    grp.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
-  }
+  // ไฟทุกดวงในฉากที่กำหนดค่ากลางวัน/กลางคืนไว้ (รวมโมเดลปั้นเสริมใหม่ทุกกลุ่ม)
+  scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.userData.dayIntensity !== undefined) o.intensity = on ? o.userData.nightIntensity : o.userData.dayIntensity; });
   for (const mesh of roofTextGroup.children) {
     if (mesh.material?.userData?.roofText) mesh.material.emissiveIntensity = on ? 0.55 : 0.12;
   }
@@ -6791,6 +6808,53 @@ function flyMascot(eye, dt, t) {
 
 // ---------- วนวาดภาพ ----------
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// ---------- ประสิทธิภาพการเรนเดอร์ ----------
+// 1) เปิดไฟ PointLight เฉพาะดวงที่ใกล้กล้องจำนวนคงที่ (ทุกดวงที่เปิดอยู่เพิ่มภาระ shader ของทุกวัสดุ; จำนวนคงที่ = ไม่ต้องคอมไพล์ shader ใหม่)
+const LIGHT_BUDGET = IS_MOBILE ? 4 : 8;
+let _lightPool = [], _lightPoolT = 0, _lightT = 0;
+const _lpos = new THREE.Vector3();
+function ancestorsVisible(o) { for (let p = o.parent; p; p = p.parent) if (!p.visible) return false; return true; }
+function updateLightBudget(dt) {
+  _lightPoolT -= dt; _lightT -= dt;
+  if (_lightPoolT <= 0) {   // รวบรวมรายชื่อไฟใหม่ทุก 3 วินาที (โมเดลเสริมทยอยโหลดเข้ามา)
+    _lightPoolT = 3; _lightPool = [];
+    scene.traverse(o => { if (o.isPointLight && o !== indoorLight && !o.userData.unmanaged) _lightPool.push(o); });
+  }
+  if (_lightT > 0) return; _lightT = 0.25;
+  const cp = camera.position, cand = [];
+  for (const l of _lightPool) {
+    if (!ancestorsVisible(l) || l.intensity <= 0) { l.visible = false; continue; }
+    l.getWorldPosition(_lpos); l.userData._d = _lpos.distanceToSquared(cp); cand.push(l);
+  }
+  cand.sort((a, b) => a.userData._d - b.userData._d);
+  for (let i = 0; i < cand.length; i++) cand[i].visible = i < LIGHT_BUDGET;
+}
+// 2) ซ่อนโมเดลภายในอาคาร (เฟอร์นิเจอร์จำนวนมาก) เมื่อกล้องอยู่ไกลจากอาคารนั้น — มองจากมุมสูงไม่เห็นอยู่แล้ว ลดสามเหลี่ยมที่ต้องวาดหลายล้านชิ้น
+let _cullT = 0; const _cullParts = [];
+function updateInteriorCulling(dt) {
+  _cullT -= dt; if (_cullT > 0 || !model) return; _cullT = 0.25;
+  if (_cullParts.length !== model.children.filter(c => /^interiors_/i.test(c.name)).length) {
+    _cullParts.length = 0;
+    for (const c of model.children) if (/^interiors_/i.test(c.name)) { const vis = c.visible; c.visible = true; _cullParts.push({ obj: c, box: new THREE.Box3().setFromObject(c) }); c.visible = vis; }
+  }
+  const lim = walking ? 70 : 45;
+  for (const p of _cullParts) p.obj.visible = p.box.distanceToPoint(camera.position) < lim;
+}
+// 3) ปรับความละเอียดเรนเดอร์อัตโนมัติตามเฟรมเรต (มือถือ/เครื่องแรงน้อยไม่กระตุก)
+let _frT = 0, _frN = 0, _frMax = 0, _frLast = performance.now();
+function updateDynamicResolution() {
+  const now = performance.now(), ft = (now - _frLast) / 1000; _frLast = now;
+  if (document.hidden || ft > 0.5) { _frT = 0; _frN = 0; _frMax = 0; return; }   // ข้ามช่วงสลับแท็บ/ค้างชั่วคราว
+  _frT += ft; _frN++; if (_frT < 2.5) return;
+  const fps = _frN / _frT; _frT = 0; _frN = 0;
+  const maxPR = hiGfx ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.35), minPR = IS_MOBILE ? 0.7 : 0.9;
+  let pr = renderer.getPixelRatio();
+  if (fps < 28 && pr > minPR + 0.01) pr = Math.max(minPR, pr - 0.15);
+  else if (fps > 55 && pr < maxPR - 0.01) pr = Math.min(maxPR, pr + 0.1);
+  else return;
+  renderer.setPixelRatio(pr);
+}
+const _tmpFwd = new THREE.Vector3(), _tmpRgt = new THREE.Vector3(), _tmpEye = new THREE.Vector3(), _tmpDir = new THREE.Vector3(), _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
@@ -6819,8 +6883,8 @@ function loop() {
       if (ofw || ost) {
         const dist = camera.position.distanceTo(controls.target);
         const panSp = Math.max(25, dist * 0.55) * ((keys.Shift || keys.ShiftLeft || keys.ShiftRight) ? 2 : 1) * dt;
-        const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 1e-4) fwd.normalize();
-        const rgt = new THREE.Vector3(-fwd.z, 0, fwd.x);
+        const fwd = _tmpFwd; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 1e-4) fwd.normalize();
+        const rgt = _tmpRgt.set(-fwd.z, 0, fwd.x);
         const delta = fwd.multiplyScalar(ofw * panSp).addScaledVector(rgt, ost * panSp);
         camera.position.add(delta); controls.target.add(delta);
       }
@@ -6842,9 +6906,9 @@ function loop() {
   mascot.visible = third;
   let eye = null;
   if (third) {
-    eye = camera.position.clone();
+    eye = _tmpEye.copy(camera.position);
     updateMascot(eye, dt, t);
-    const cy = yaw + camYawOff, dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, cy, 0, 'YXZ'));
+    const cy = yaw + camYawOff, dir = _tmpDir.set(0, 0, -1).applyEuler(_tmpEuler.set(pitch, cy, 0, 'YXZ'));
     // ย่นระยะกล้องบุคคลที่ 3 อัตโนมัติหากมีผนังด้านหลัง หรืออยู่ในห้องโดยสารลิฟต์ (ไม่ให้กล้องทะลุกำแพง)
     const inElevCab = (b1Elev.built && b1Elev.insideCabin) || (b2Elev.built && b2Elev.insideCabin);
     let camDist = inElevCab ? 1.25 : (currentWalkRoom ? 2.6 : 4.2);
@@ -6859,6 +6923,9 @@ function loop() {
     camera.updateMatrixWorld();
   }
   updateLabels();
+  updateLightBudget(dt);
+  updateInteriorCulling(dt);
+  updateDynamicResolution();
   renderer.render(scene, camera);
   if (eye) { camera.position.copy(eye); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); }
   requestAnimationFrame(loop);
