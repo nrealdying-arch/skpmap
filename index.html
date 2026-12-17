@@ -642,7 +642,7 @@ window.MAP_DATA = {
       plan: "กลุ่มสาระฯ สุขศึกษาและพลศึกษา", equip: "โต๊ะพักครู อุปกรณ์กีฬา ตู้เก็บลูกบอล" },
 
     // ===== อาคาร 1: ชั้น 2 (ห้องคอมพิวเตอร์ 1–3 + ห้องเรียน ม.4) =====
-    { b: 1, f: 2, n: "1313 ห้องคอม 4", x: -55.0, z: 115.0, cx: -45.5, cz: 106.3, look: "S", w: 14, d: 35,
+    { b: 1, f: 2, n: "1313 ห้องคอม 4", x: -61.45, z: 115.0, cx: -49.5, cz: 106.3, look: "S", w: 14, d: 35,
       plan: "ห้องปฏิบัติการคอมพิวเตอร์ 4 (COMPUTER LABORATORY 4)", equip: "โถงทางเดินสีส้มพร้อมช่องลมและป้าย 1313 • ห้องใหญ่ด้านหน้า (ติดโถงทางเดิน เข้าทางประตู 1 ข้างป้าย 1313): พื้นแกรนิตโต้เงา ซุ้มสีฟ้า ผนัง TECHNOLOGY/SKP/Com4 จอโปรเจกเตอร์ และโต๊ะคอมพิวเตอร์ 4 แถวยาว 40 ชุด • ประตูบานเลื่อนกระจกคู่ • ห้องเล็กด้านหลัง (ประตู 2): พื้นลายไม้ ตู้เหล็กสีส้ม 2 ตู้ ชั้นเหล็กดำ 4 ชั้น และโต๊ะทำงานยาว" },
     { b: 1, f: 2, n: "1213 ห้องคอม 3", x: -62, z: -14.8, cx: -50, cz: -14.8, look: "W", w: 15, d: 26,
       plan: "ห้องปฏิบัติการคอมพิวเตอร์", equip: "ชุดคอมพิวเตอร์นักเรียนกว่า 50 เครื่อง โต๊ะครูคอม จอโปรเจกเตอร์ เครื่องปรับอากาศ" },
@@ -1561,7 +1561,7 @@ async function loadRobloxModels() {
       loadSculptedGLB('model/b1_f2_techcenter.glb?v=1mo', 'B1F2TechCenter', {   // ชั้น 2: ผนัง Technology Center (โลโก้ ตัวอักษรนูน แถบเฉียง หน้าต่าง/ประตูบานเลื่อน) + ห้อง 1201 ผนังส้ม ประตูไม้ + ทางเดินหน้าห้องน้ำ
         hide: { DOOR_interiors_b1_i16: [35, 36, 37, 38, 39, 40] },
         hideBox: [{ re: /^FURN_structure_i3562$/, x0: -92, x1: -54, y0: 8.0, y1: 11.0, z0: 58, z1: 80 },
-                  { re: /^WALL_structure_i3896$/, x0: -52.5, x1: -50.0, y0: 9.5, y1: 11.5, z0: 86.5, z1: 86.9 },   // ผนังปิดปลายโถงส้มหน้าห้องคอม 4 -> เปิดเป็นทางเข้าจากหน้า Technology Center
+                  { re: /^WALL_structure_i3896$/, x0: -52.5, x1: -50.0, y0: 9.5, y1: 11.5, z0: 86.5, z1: 86.9 },   // ผนังขวางทางเดินหน้า Technology Center -> ทางเดินตรงยาวไปหน้าห้องคอม 4
                   { re: /^(FURN|DOOR)_interiors_b1_/, x0: -56.0, x1: -53.6, y0: 8.3, y1: 10.5, z0: 62.2, z1: 64.3 }],   // โต๊ะคอมเดิมที่ขวางหลังประตูห้อง 1201
         cut: [{ re: /^DOOR_interiors_b1_m139$|^DOOR_interiors_b1_m140$/, x0: -55.0, x1: -54.0, y0: 8.3, y1: 10.4, z0: 73.0, z1: 76.1 },
               { re: /^DOOR_structure_m7$/, x0: -55.0, x1: -54.2, y0: 8.3, y1: 10.4, z0: 62.3, z1: 63.9 },
@@ -5364,11 +5364,11 @@ function buildCom4Room() {
   if (com4RoomGroup.children.length) return;
   const anchor = new THREE.Group();
   anchor.name = 'Com4Anchor';
-  anchor.position.set(-48.00, 8.33, 86.85);
+  anchor.position.set(-54.45, 8.33, 86.85);   // เลื่อนทั้งห้อง 6.45 ม. ไปทางตะวันตก: ผนังหน้าห้องตรงแนว Technology Center / โถงลิฟต์ (x -54.45)
   com4RoomGroup.add(anchor);
 
   const c4Loader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=5mo', (gltf) => {
+  customModelPromises.push(new Promise((resC4) => c4Loader.load('model/com4_interior.glb?v=6mo', (gltf) => {
     const rm = gltf.scene;
     rm.name = 'Com4_SculptedGLB';
     rm.traverse(o => {
@@ -5840,16 +5840,13 @@ const NAV = { nodes: [], edges: [] };
   const prIn = n(-62.3, fy(1, 1), 75.0, '1:1');
   e(b1[1].WC, prGate); e(prGate, prLobby); e(prLobby, prIn);
   // เส้นทางโถงสีส้มปีกซ้ายชั้น 2 อาคาร 1 -> หน้าประตูห้องคอม 4 (1313) -> ห้องใหญ่ (โต๊ะคอม 4 แถว) -> ประตูบานเลื่อนกระจก -> ห้องเล็กด้านหลัง
-  const c4Hall0 = n(-45.5, fy(1, 2), 86.0, '1:2');
-  const c4Door1 = n(-45.5, fy(1, 2), 106.3, '1:2');
-  const c4In    = n(-50.5, fy(1, 2), 106.3, '1:2'); // เข้าประตู 1 แล้วเดินในช่องระหว่างแถวโต๊ะชิดผนัง
-  const c4Front = n(-50.5, fy(1, 2), 102.6, '1:2'); // ลานหน้าชั้นเรียน (หน้าผนัง TECHNOLOGY)
-  const c4Zone1 = n(-55.0, fy(1, 2), 102.6, '1:2'); // ทางเดินกลางห้องใหญ่
-  const c4Zone2 = n(-55.0, fy(1, 2), 130.4, '1:2'); // ผ่านประตูบานเลื่อนกระจกเข้าห้องเล็กด้านหลัง
+  const c4Hall0 = n(-49.5, fy(1, 2), 86.0, '1:2');   // ทางเดินตรงต่อจากหน้า Technology Center
+  const c4Door1 = n(-49.5, fy(1, 2), 106.3, '1:2');
+  const c4In    = n(-56.95, fy(1, 2), 106.3, '1:2'); // เข้าประตู 1 แล้วเดินในช่องระหว่างแถวโต๊ะชิดผนัง
+  const c4Front = n(-56.95, fy(1, 2), 102.6, '1:2'); // ลานหน้าชั้นเรียน (หน้าผนัง TECHNOLOGY)
+  const c4Zone1 = n(-61.45, fy(1, 2), 102.6, '1:2'); // ทางเดินกลางห้องใหญ่
+  const c4Zone2 = n(-61.45, fy(1, 2), 130.4, '1:2'); // ผ่านประตูบานเลื่อนกระจกเข้าห้องเล็กด้านหลัง
   e(b1[2].WC, c4Hall0); e(c4Hall0, c4Door1); e(c4Door1, c4In); e(c4In, c4Front); e(c4Front, c4Zone1); e(c4Zone1, c4Zone2);
-  // ทางเข้าใหม่: หน้า Technology Center -> โถงส้ม (ผนังปลายโถงเปิดแล้ว) -> ช่องประตูข้างผนัง TECHNOLOGY -> ลานหน้าชั้นเรียน
-  const c4TC = n(-51.2, fy(1, 2), 84.0, '1:2'), c4Alc = n(-50.15, fy(1, 2), 98.6, '1:2');
-  e(c4Hall0, c4TC); e(c4TC, c4Alc); e(c4Alc, c4Front);
 
   // อาคาร 3 โรงอาหาร / หอประชุม (x = -73, z = -118..-42)
   const b3 = {};
