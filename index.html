@@ -3972,6 +3972,35 @@ function loadSculptedGLB(url, groupName, opts = {}) {
 const b1CorridorGroup = new THREE.Group();
 b1CorridorGroup.name = 'B1ElevatorCorridor';
 scene.add(b1CorridorGroup);
+// ระบบบานเลื่อนกระจก 2 บานล่างหน้าช่องงานพัสดุ (คลิก/แตะเปิด-ปิดเฉพาะบานเลื่อนล่าง ไม่ขยับกระจกบานใหญ่และเคาน์เตอร์)
+const interactiveOpenables = [];
+const parcelSlide = {
+  left: [], right: [], interact: [],
+  open: false, t: 0, target: 0, travel: 0.96, moving: false,
+  toggle() {
+    this.open = !this.open;
+    this.target = this.open ? 1 : 0;
+    this.moving = true;
+    toast(this.open ? 'เลื่อนเปิดช่องกระจกงานพัสดุแล้ว' : 'เลื่อนปิดช่องกระจกงานพัสดุแล้ว', 1600);
+  },
+  update(dt) {
+    if (!this.moving) return;
+    const speed = 3.2;
+    if (this.t < this.target) this.t = Math.min(this.target, this.t + dt * speed);
+    else if (this.t > this.target) this.t = Math.max(this.target, this.t - dt * speed);
+    const e = this.t * this.t * (3 - 2 * this.t); // smoothstep
+    const off = this.travel * e;
+    for (const o of this.left) { o.position.z = (o.userData.baseZ || 0) - off; o.updateMatrixWorld(true); }
+    for (const o of this.right) { o.position.z = (o.userData.baseZ || 0) + off; o.updateMatrixWorld(true); }
+    if (this.t === this.target) {
+      this.moving = false;
+      rebuildColliders();
+    }
+  }
+};
+interactiveOpenables.push(parcelSlide);
+function updateInteractiveOpenables(dt) { for (const item of interactiveOpenables) item.update(dt); }
+function hasActiveOpenable() { for (const item of interactiveOpenables) if (item.moving) return true; return false; }
 const B1_CORRIDOR_HIDE = { WALL_interiors_b1_i440: [37], WALL_structure_i440: [19, 21, 22], DOOR_structure_i17: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19], DOOR_structure_i494: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] };
 function buildB1ElevatorCorridor() {
   if (b1CorridorGroup.children.length) return;
@@ -4002,15 +4031,16 @@ function buildB1ElevatorCorridor() {
     });
   });
   const cLoader = new GLTFLoader();
-  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=4mo', (gltf) => {
+  customModelPromises.push(new Promise((resC) => cLoader.load('model/b1_elevator_corridor.glb?v=5mo', (gltf) => {
     const g = gltf.scene;
     g.name = 'B1ElevatorCorridor_SculptedGLB';
     g.traverse(o => {
       if (!o.isMesh) return;
       const nm = o.name || o.parent?.name || '';
       const isWalk = /^WALK_(FLOOR|STAIR)_/.test(nm), isDoor = /^DOOR_/.test(nm), isWall = /^WALL_/.test(nm), isFurn = /^FURN_/.test(nm);
+      const isSlide = /^SLIDE_COR_Parcel/.test(nm);
       const isGlass = /Glass|Transom/i.test(nm), isDecal = /Text|Sticker/i.test(nm);
-      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : isWall ? 'wall' : isFurn ? 'furn' : 'deco';
+      o.userData.role = isWalk ? 'walk' : isDoor ? 'door' : (isWall || isSlide) ? 'wall' : isFurn ? 'furn' : 'deco';
       if (isGlass || isDecal || /Barrier|Frost/.test(nm)) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
       o.castShadow = !IS_MOBILE && isWall && !isGlass;   // เงาเฉพาะผนัง (ลดภาระ shadow map จากเฟอร์นิเจอร์ชิ้นเล็ก)
       o.receiveShadow = !IS_MOBILE && !isGlass;
@@ -4026,7 +4056,13 @@ function buildB1ElevatorCorridor() {
         m.needsUpdate = true;
       }
       if (isGlass || isDecal) o.renderOrder = 2;
-      if (isWalk) registerWalkable(o);
+      if (isSlide || nm === 'DECO_COR_SlideSticker') {
+        o.userData.baseZ = o.position.z;
+        if (/L$/.test(nm)) parcelSlide.left.push(o);
+        else parcelSlide.right.push(o);
+        parcelSlide.interact.push(o);
+        if (isSlide) registerObstacle(o, true);
+      } else if (isWalk) registerWalkable(o);
       else if (isDoor) doorMeshes.push(o);
       else if (isWall) registerObstacle(o, true);
       else if (isFurn) registerObstacle(o, false);   // ซุ้มพระบรมรูป แท่น เสาโซ่กั้น เคาน์เตอร์พัสดุ
@@ -6896,6 +6932,17 @@ addEventListener('pointerup', (e) => {
       }
     }
   }
+  // คลิก/แตะเปิด-ปิดบานเลื่อนกระจกหรือประตูบานเปิด-ปิดในฉาก (รองรับทั้งโหมดเดินและโหมดมุมมองอิสระ)
+  if (!editing && interactiveOpenables.length) {
+    setRay(e);
+    let bestHit = null, bestItem = null;
+    for (const item of interactiveOpenables) {
+      if (!item.interact || !item.interact.length) continue;
+      const h = ray.intersectObjects(item.interact, false)[0];
+      if (h && (!walking || h.distance <= 7.5) && (!bestHit || h.distance < bestHit.distance)) { bestHit = h; bestItem = item; }
+    }
+    if (bestItem) { bestItem.toggle(); return; }
+  }
   const res = pickHit(e);
   if (walking) {
     // ในโหมดเดิน/บิน: คลิกที่ห้องเรียนหรือวัตถุในห้อง -> เปิดหน้าต่างข้อมูลห้องเรียนนั้นทันที
@@ -7252,6 +7299,7 @@ function loop() {
     camera.rotation.set(pitch - 0.16, cy, 0, 'YXZ');
     camera.updateMatrixWorld();
   }
+  updateInteractiveOpenables(dt);
   updateLabels();
   updateLightBudget(dt);
   updateInteriorCulling(dt);
@@ -7275,7 +7323,7 @@ function frame(now) {
   const cp = camera.position, cq = camera.quaternion;
   const moved = Math.abs(cp.x - _lastCam[0]) > 0.005 || Math.abs(cp.y - _lastCam[1]) > 0.005 || Math.abs(cp.z - _lastCam[2]) > 0.005 || Math.abs(cq.x - _lastCam[3]) > 0.0005 || Math.abs(cq.y - _lastCam[4]) > 0.0005 || (walking ? 1 : 0) !== _lastCam[5];
   let keyDown = false; for (const k in keys) if (keys[k]) { keyDown = true; break; }
-  if (moved || fly || dive || ap || (b1Elev && b1Elev.state !== 'idle') || (b2Elev && b2Elev.state !== 'idle') || keyDown) { _idleT = 0; _lastCam[0] = cp.x; _lastCam[1] = cp.y; _lastCam[2] = cp.z; _lastCam[3] = cq.x; _lastCam[4] = cq.y; _lastCam[5] = walking ? 1 : 0; }
+  if (moved || fly || dive || ap || (b1Elev && b1Elev.state !== 'idle') || (b2Elev && b2Elev.state !== 'idle') || hasActiveOpenable() || keyDown) { _idleT = 0; _lastCam[0] = cp.x; _lastCam[1] = cp.y; _lastCam[2] = cp.z; _lastCam[3] = cq.x; _lastCam[4] = cq.y; _lastCam[5] = walking ? 1 : 0; }
   const effCap = (_idleT > 3 && !walking) ? Math.min(cap || 60, 20) : cap;
   if (effCap && now - _lastFrameAt < 1000 / effCap - 2) return;
   _idleT += Math.min(0.1, (now - _lastFrameAt) / 1000); _lastFrameAt = now;
