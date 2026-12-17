@@ -1395,6 +1395,7 @@ async function loadRobloxModels() {
       buildBuilding8();       // โหลดโมเดล 3 มิติอาคาร 8 (ห้องปกครอง / อาคารสมาคมผู้ปกครองและครู 2559) เดินเข้าสำรวจด้านในได้
       buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
+      addStairLandingPatches();   // ชานพักบันไดที่ขาดหายในโมเดลเดิม (บันไดตะวันออกอาคาร 1 ชั้น 2-3)
       buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
       buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       loadSculptedGLB('model/b1_admin_wall.glb?v=2mo', 'B1AdminWall', { lights: [[-57.6, 3.9, 92.1, 0.8, 1.8, 5.0], [-57.6, 3.9, 97.5, 0.7, 1.6, 5.0]] });   // ผนังกรุไม้ทางเข้างานอำนวยการ: ทำเนียบผู้บริหาร 9 ท่าน ตราโรงเรียน ตู้โชว์กระจกบานเลื่อน ตู้เอกสารครีม
@@ -4968,6 +4969,22 @@ const ACAD_OLD_DOOR_INST = { DOOR_interiors_b1_i438: [19], DOOR_interiors_b1_i52
   // ผนังโครงสร้างเดิมหลังหน้าต่างหน้าห้องวิชาการ (ทึบ/ช่องโชว์ถ้วยรางวัลเดิม) ซ่อนออกให้มองผ่านม่านเข้าไปเห็นภายในห้อง — ผิวผนังไม้ด้านหน้าและผนังในห้องรับหน้าที่กันชนแทน
   WALL_structure_i440: [7, 9, 16, 17],
   FURN_interiors_b1_i20: [62, 64], FURN_interiors_b1_i776: [10, 11], FURN_interiors_b1_i4180: [2, 3], FURN_interiors_b1_i4181: [2, 3], FURN_interiors_b1_i4182: [2, 3] };
+// ---------- ชานพักบันไดที่ขาดหายในโมเดลเดิม: บันไดตะวันออกอาคาร 1 (X 57..63.6, Z 88.5..92.2) ไม่มีพื้นชานพักชั้น 2 ฝั่งขวา และชานพักชั้น 3 ทั้งแผ่น ทำให้เดินขึ้นชั้น 3-5 ไม่ได้ ----------
+const STAIR_PATCHES = [
+  // [x0, x1, z0, z1, topY]
+  [60.0, 63.6, 88.45, 91.95, 8.34],
+  [57.1, 63.6, 88.45, 92.25, 12.78]
+];
+function addStairLandingPatches() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe9e9ec, roughness: 0.85 });
+  const grp = new THREE.Group(); grp.name = 'StairLandingPatches';
+  for (const [x0, x1, z0, z1, y] of STAIR_PATCHES) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.2, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, y - 0.1, (z0 + z1) / 2); m.name = 'WALK_FLOOR_StairPatch'; m.userData.role = 'walk';
+    m.receiveShadow = true; m.updateMatrixWorld(); grp.add(m); registerWalkable(m);
+  }
+  scene.add(grp); rebuildColliders();
+}
 function buildAcademicFacade() {
   if (academicFacadeGroup.children.length) return;
   // ซ่อนบานประตูเทาเดิมหน้าห้องวิชาการ (ซ้อนอยู่หลังประตูบานเลื่อนใหม่)
@@ -5651,7 +5668,7 @@ const NAV = { nodes: [], edges: [] };
     const y = fy(2, f), t = '2:' + f;
     const OW = n(-93, y, -148, t), OM = n(-73, y, -148, t), OE = n(-53, y, -148, t);
     e(OW, OM); e(OM, OE);
-    if (f > 1) { e(b2[f - 1].OW, OW, 'stair'); e(b2[f - 1].OE, OE, 'stair'); }
+    if (f > 1) e(b2[f - 1].OW, OW, 'stair');   // บันไดจริงมีเฉพาะฝั่งตะวันตก (ฝั่งตะวันออกเป็นลิฟต์แก้ว)
     b2[f] = { OW, OM, OE };
   }
   e(b2[1].OE, g.i1); e(b2[1].OM, g.n2);
@@ -6149,7 +6166,16 @@ function moveWithCollision(ox, oz, footY, moveX, moveZ) {
       const d = Math.hypot(remX, remZ);
       if (d < 1e-4) break;
       const dirX = remX / d, dirZ = remZ / d;
-      const hit = sweepCapsule(pos.x, pos.z, pos.y, dirX, dirZ, d);
+      let hit = sweepCapsule(pos.x, pos.z, pos.y, dirX, dirZ, d);
+      if (hit && hit.dist < PLAYER_RADIUS + d + 0.05) {
+        // ขั้นบันไดที่ลูกตั้งถูกนับเป็นสิ่งกีดขวาง: ถ้าพื้นเดินได้ถัดไปสูงไม่เกิน 0.65 ม. ให้ก้าวขึ้นแล้วลองใหม่จากระดับเท้าที่สูงขึ้น
+        const ax = pos.x + dirX * (hit.dist + 0.06), az = pos.z + dirZ * (hit.dist + 0.06);
+        const gA = groundAt(ax, az, pos.y + 0.66, false);
+        if (gA > pos.y + 0.02 && gA <= pos.y + 0.65) {
+          const hit2 = sweepCapsule(pos.x, pos.z, gA, dirX, dirZ, d);
+          if (!hit2 || hit2.dist > hit.dist + 0.04) { pos.y = gA; hit = hit2; }
+        }
+      }
       if (!hit) {
         pos.x += remX; pos.z += remZ;
         break;
