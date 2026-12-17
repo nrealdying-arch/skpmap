@@ -6,12 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#cfe3f3">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="แผนที่ 3D สกปท.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>แผนที่ 3 มิติ — โรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;font-family:'Sarabun',system-ui,sans-serif;background:#cfe3f3;color:#1d2733}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;font-family:'Sarabun',system-ui,sans-serif;background:#cfe3f3;color:#1d2733}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
   #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
   .lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;pointer-events:auto;cursor:pointer;white-space:nowrap;will-change:transform}
@@ -241,6 +245,73 @@
     #walkhint{display:none!important}
     #list,#info,#editor{max-height:76vh}
   }
+  /* ---------- ปุ่มเต็มจอ + แบนเนอร์แนะนำหมุนจอ ---------- */
+  #fsBtn{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:7;width:40px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:19px;line-height:1;cursor:pointer;padding:0;display:none;touch-action:manipulation}
+  body.fs-ok #fsBtn{display:block}
+  body.fs-ok #menuBtn{right:calc(58px + env(safe-area-inset-right))}
+  body.night #fsBtn{background:rgba(30,38,52,.92);color:#e8eef6}
+  #rotateTip{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(12,20,34,.62);backdrop-filter:blur(3px);padding:20px}
+  #rotateTip.on{display:flex}
+  #rotateTip .card{background:#fff;border-radius:18px;padding:18px 18px 14px;max-width:340px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  #rotateTip .ico{font-size:44px;display:inline-block;animation:rotTip 2.2s ease-in-out infinite}
+  #rotateTip h3{margin:6px 0 4px;font-size:17px}
+  #rotateTip p{margin:0 0 12px;font-size:13.5px;color:#556;line-height:1.45}
+  #rotateTip button{display:block;width:100%;border:0;border-radius:12px;font:inherit;font-size:15px;font-weight:700;padding:11px 10px;margin-top:8px;cursor:pointer}
+  #rotateTip .go{background:linear-gradient(135deg,#1d6fd8,#e0458a);color:#fff}
+  #rotateTip .stay{background:#eef2f6;color:#1d2733;font-weight:600}
+  @keyframes rotTip{0%,25%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  #joy,#joyL,#walkpad,#walkpad button,#quick button,#modes button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+  /* ---------- มือถือแนวนอน (Landscape): จอยเดินซ้ายล่าง · จอยหมุนกล้อง + ปุ่มกระโดด/เดินเองขวาล่าง · ส่วนบนกะทัดรัด ---------- */
+  @media (orientation:landscape) and (max-height:550px) and (pointer:coarse){
+    #title{top:calc(6px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));padding:4px 10px;max-width:46vw;border-radius:10px}
+    #title h1{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #title div{display:none}
+    #menuBtn{top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));padding:6px 10px;font-size:13px;border-radius:10px}
+    body.fs-ok #menuBtn{right:calc(52px + env(safe-area-inset-right))}
+    #fsBtn{top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:38px;height:32px;font-size:17px;border-radius:10px}
+    #toolbar{top:calc(44px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));max-height:calc(100vh - 52px);padding:4px;gap:4px}
+    .tb{font-size:12.5px;padding:6px 9px}
+    .pin{min-width:22px;height:22px;font-size:12px;padding:0 5px}
+    .nm{font-size:11.5px;padding:1px 6px}
+    #quick{left:calc(8px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));gap:6px}
+    #modes{right:calc(8px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));gap:6px}
+    #quick button,#modes button{width:38px;height:38px;font-size:17px}
+    /* จอยเดิน -> มุมซ้ายล่าง (นิ้วโป้งซ้าย) */
+    #joy,#joyL{width:96px;height:96px}
+    #knob,#knobL{width:44px;height:44px;margin:-22px 0 0 -22px}
+    #walkpad #joy{position:fixed;left:calc(56px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));order:0;z-index:6}
+    #joy::before{content:'🚶 เดิน';top:-22px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:10px;white-space:nowrap}
+    #joy::after{content:none}
+    /* จอยหมุนกล้อง -> มุมขวาล่าง */
+    #joyL{left:auto;right:calc(56px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+    #joyL::before{font-size:11px;top:-22px}
+    /* ปุ่มกระโดด / เดินเอง ซ้อนแนวตั้งห่างกันชัดเจน อยู่ซ้ายของจอยกล้อง + แถบความเร็ว */
+    #walkpad{right:calc(164px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));flex-direction:row-reverse;align-items:flex-end;gap:12px}
+    #walkpad .row{flex-direction:column;align-items:stretch;gap:14px}
+    #walkpad .row:last-child{flex-direction:row;align-items:flex-end;gap:8px;flex-wrap:nowrap;max-width:none}
+    #walkpad .jump,#walkpad .auto{height:40px;font-size:13px;padding:0 12px;min-width:92px}
+    .spdv{width:38px;padding:3px}
+    #spdTrack{height:38px}
+    #walkpad .ud button{width:42px;height:44px}
+    #walkhint{display:none!important}
+    body.walking #where.on{top:calc(6px + env(safe-area-inset-top));font-size:12px;padding:4px 12px;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #floorBar{top:calc(44px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));transform:none;flex-direction:row;padding:3px;gap:3px;border-radius:11px}
+    #floorBar button{width:32px;height:28px;font-size:12.5px}
+    #floorBar .fl-hdr{align-self:center;font-size:10px}
+    #elevCallBtn{bottom:calc(118px + env(safe-area-inset-bottom));font-size:13px;padding:8px 16px}
+    #elevCallBtn .kbd{display:none}
+    #elevPanel{top:calc(44px + env(safe-area-inset-top));bottom:auto;transform:none;right:calc(60px + env(safe-area-inset-right));width:190px;padding:8px;gap:6px;max-height:calc(100vh - 170px);overflow-y:auto}
+    #elevPanel button.ep-fl{padding:6px 4px;font-size:13px}
+    #elevStatus{top:calc(44px + env(safe-area-inset-top));font-size:12.5px;padding:5px 12px}
+    #routeBar{top:calc(6px + env(safe-area-inset-top));max-width:58vw;padding:6px 8px}
+    #routeTxt{font-size:12.5px;margin-bottom:4px}
+    #routeBar button{font-size:12.5px;padding:5px 8px}
+    #list,#info,#editor{left:auto;right:calc(8px + env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));width:min(400px,52vw);max-height:none}
+    #gallery{inset:calc(44px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+    #toast{top:calc(46px + env(safe-area-inset-top));font-size:13px}
+    #fpsMeter{left:50%!important;bottom:calc(4px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)}
+  }
 </style>
 </head>
 <body>
@@ -254,6 +325,16 @@
 <div id="title"><h1 id="schoolName"></h1><div id="schoolSub"></div></div>
 
 <button id="menuBtn">☰ เมนู</button>
+<button id="fsBtn" type="button" title="เต็มจอ (แนะนำหมุนเป็นแนวนอน)" aria-label="เต็มจอ">⛶</button>
+<div id="rotateTip" role="dialog" aria-label="แนะนำหมุนจอเป็นแนวนอน">
+  <div class="card">
+    <div class="ico">📱</div>
+    <h3>หมุนจอเป็นแนวนอนเพื่อมุมมองที่ดีที่สุด</h3>
+    <p id="rotateMsg">ภาพ 3 มิติจะกว้างขึ้น และปุ่มจอยเดิน/หมุนกล้องจะแยกอยู่คนละมือ เล่นได้สะดวกเหมือนเกมบนมือถือ</p>
+    <button class="go" id="rotateGo" type="button">⛶ เต็มจอ + แนวนอน</button>
+    <button class="stay" id="rotateStay" type="button">เล่นต่อในแนวตั้ง</button>
+  </div>
+</div>
 <div id="quick">
   <button id="qHome" title="มุมเริ่มต้น">🏠</button>
   <button id="qNight" title="กลางวัน / กลางคืน">🌙</button>
@@ -5310,6 +5391,43 @@ function buildBalconyGuardColliders() {
 }
 
 loadRobloxModels();
+// ---------- เต็มจอ (Fullscreen API) + ล็อกแนวนอน + แบนเนอร์แนะนำหมุนจอบนมือถือแนวตั้ง ----------
+const _fsRoot = document.documentElement;
+const FS_OK = !!(_fsRoot.requestFullscreen || _fsRoot.webkitRequestFullscreen);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function lockLandscape() { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+function enterFullscreen() {
+  if (!FS_OK || isFullscreen()) { lockLandscape(); return; }
+  try {
+    const p = _fsRoot.requestFullscreen ? _fsRoot.requestFullscreen({ navigationUI: 'hide' }) : _fsRoot.webkitRequestFullscreen();
+    if (p && p.then) p.then(lockLandscape, () => {}); else lockLandscape();
+  } catch (e) {}
+}
+function exitFullscreen() {
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  try { const p = document.exitFullscreen ? document.exitFullscreen() : (document.webkitExitFullscreen && document.webkitExitFullscreen()); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function syncFsBtn() { const b = $('fsBtn'); if (!b) return; const on = isFullscreen(); b.textContent = on ? '🗗' : '⛶'; b.title = on ? 'ออกจากโหมดเต็มจอ' : 'เต็มจอ (แนะนำหมุนเป็นแนวนอน)'; }
+if (FS_OK) document.body.classList.add('fs-ok');
+$('fsBtn').addEventListener('click', () => { isFullscreen() ? exitFullscreen() : enterFullscreen(); });
+document.addEventListener('fullscreenchange', syncFsBtn); document.addEventListener('webkitfullscreenchange', syncFsBtn);
+// แตะเริ่มเดินชมบนมือถือ -> เข้าเต็มจอ + ล็อกแนวนอนอัตโนมัติ (ต้องเกิดจากการแตะของผู้ใช้)
+$('mWalk').addEventListener('click', () => { if (IS_MOBILE && FS_OK && !isFullscreen()) enterFullscreen(); }, true);
+// แบนเนอร์แนะนำ: แสดงเฉพาะมือถือในแนวตั้ง และปิดได้ (จำไว้ตลอดการเปิดหน้านี้)
+const _portraitMQ = matchMedia('(orientation: portrait)');
+let _rotateDismissed = false; try { _rotateDismissed = sessionStorage.getItem('skp-rotate-ok') === '1'; } catch (e) {}
+const IS_IOS_NOFS = /iPhone|iPod/i.test(navigator.userAgent) && !FS_OK;
+if (!FS_OK) { $('rotateGo').style.display = 'none'; if (IS_IOS_NOFS) $('rotateMsg').textContent = 'หมุนโทรศัพท์เป็นแนวนอนเพื่อภาพที่กว้างขึ้น • บน iPhone เล่นแบบเต็มจอได้โดยกดปุ่ม แชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอน'; }
+function updateRotateTip() {
+  const show = IS_MOBILE && _portraitMQ.matches && !_rotateDismissed && !document.getElementById('loading');
+  $('rotateTip').classList.toggle('on', !!show);
+}
+function dismissRotateTip() { _rotateDismissed = true; try { sessionStorage.setItem('skp-rotate-ok', '1'); } catch (e) {} updateRotateTip(); }
+$('rotateStay').addEventListener('click', dismissRotateTip);
+$('rotateGo').addEventListener('click', () => { enterFullscreen(); dismissRotateTip(); });
+(_portraitMQ.addEventListener ? _portraitMQ.addEventListener('change', updateRotateTip) : _portraitMQ.addListener(updateRotateTip));
+addEventListener('orientationchange', () => setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); updateRotateTip(); }, 250));
+{ let _rt = 0; const _rtI = setInterval(() => { updateRotateTip(); if (++_rt > 40) clearInterval(_rtI); }, 1500); }
 window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
@@ -6678,7 +6796,7 @@ document.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click
 }));
 document.body.classList.add('hide-road');
 
-const isPhone = () => innerWidth < 700;
+const isPhone = () => innerWidth < 700 || (IS_MOBILE && innerHeight <= 550);   // มือถือแนวนอน (จอเตี้ย) นับเป็นโทรศัพท์: ซ่อนเมนูเป็นค่าเริ่มต้น
 function setMenu(show) { document.body.classList.toggle('menu-hidden', !show); $('menuBtn').textContent = show ? '✕ ซ่อนเมนู' : '☰ เมนู'; }
 $('menuBtn').addEventListener('click', () => setMenu(document.body.classList.contains('menu-hidden')));
 $('toolbar').addEventListener('click', (e) => { if (isPhone() && e.target.closest('.tb')) setMenu(false); });
@@ -7063,7 +7181,7 @@ function updateFpsMeter() {
   const fps = _fpsN * 1000 / (now - _fpsT); _fpsN = 0; _fpsT = now;
   if (!_fpsEl) {
     _fpsEl = document.createElement('div'); _fpsEl.id = 'fpsMeter';
-    _fpsEl.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;font:600 11px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,25,45,.62);padding:3px 7px;border-radius:8px;cursor:pointer;user-select:none;pointer-events:auto';
+    _fpsEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:4px;z-index:60;font:600 11px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,25,45,.62);padding:3px 7px;border-radius:8px;cursor:pointer;user-select:none;pointer-events:auto';
     _fpsEl.title = 'แตะเพื่อซ่อน/แสดงตัววัด FPS';
     let hidden = false; try { hidden = localStorage.getItem('skp-fps') === '0'; } catch (e) {}
     _fpsEl.dataset.min = hidden ? '1' : '';
