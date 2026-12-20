@@ -4324,10 +4324,107 @@ function raycastOpenableBlocks(ox, oy, oz, dx, dz, maxDist) {
 // กด F (หรือ E เมื่อไม่ได้ใช้ลิฟต์) เปิด-ปิดประตู/บานเลื่อนที่อยู่ใกล้ที่สุดในระยะ 3.5 ม.
 // ---------- อาคาร 21: ประตูทุกบาน (เปิดอัตโนมัติเมื่อเดินเข้าใกล้ / แตะ-คลิก / กด F) + ลิฟต์ 2 ฝั่ง (ชั้น 1 <-> 2) ----------
 const NB21_META = {"doors": [{"id": "F1Recep1", "label": "ประตูห้องรับแขก", "leaves": [["DOOR_NB21_F1Recep1L_", -28.9, -252.15, 1.5708]], "center": [-28.4, 2.45, -252.15], "block": {"x0": -28.9, "x1": -27.9, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F1Recep2", "label": "ประตูห้องรับแขก", "leaves": [["DOOR_NB21_F1Recep2L_", -23.4, -252.15, 1.5708]], "center": [-22.9, 2.45, -252.15], "block": {"x0": -23.4, "x1": -22.4, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F1Prep", "label": "ประตูห้องเตรียมอาหารว่าง", "leaves": [["DOOR_NB21_F1PrepL_", -15.9, -252.15, 1.5708], ["DOOR_NB21_F1PrepR_", -14.1, -252.15, -1.5708]], "center": [-15.0, 2.45, -252.15], "block": {"x0": -15.9, "x1": -14.1, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Hall1", "label": "ประตูห้องประชุมใหญ่", "leaves": [["DOOR_NB21_F1Hall1L_", -5.3, -252.15, 1.5708], ["DOOR_NB21_F1Hall1R_", -3.3, -252.15, -1.5708]], "center": [-4.3, 2.45, -252.15], "block": {"x0": -5.3, "x1": -3.3, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Hall2", "label": "ประตูห้องประชุมใหญ่", "leaves": [["DOOR_NB21_F1Hall2L_", 12.0, -252.15, 1.5708], ["DOOR_NB21_F1Hall2R_", 14.0, -252.15, -1.5708]], "center": [13.0, 2.45, -252.15], "block": {"x0": 12.0, "x1": 14.0, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Meet1", "label": "ประตูห้องประชุมย่อย", "leaves": [["DOOR_NB21_F1Meet1L_", 26.7, -252.15, 1.5708], ["DOOR_NB21_F1Meet1R_", 28.7, -252.15, -1.5708]], "center": [27.7, 2.45, -252.15], "block": {"x0": 26.7, "x1": 28.7, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Meet2", "label": "ประตูห้องประชุมย่อย", "leaves": [["DOOR_NB21_F1Meet2L_", 37.3, -252.15, 1.5708], ["DOOR_NB21_F1Meet2R_", 39.3, -252.15, -1.5708]], "center": [38.3, 2.45, -252.15], "block": {"x0": 37.3, "x1": 39.3, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Stud1", "label": "ประตูห้องกิจการนักเรียน", "leaves": [["DOOR_NB21_F1Stud1L_", 48.0, -252.15, 1.5708], ["DOOR_NB21_F1Stud1R_", 50.0, -252.15, -1.5708]], "center": [49.0, 2.45, -252.15], "block": {"x0": 48.0, "x1": 50.0, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1Stud2", "label": "ประตูห้องกิจการนักเรียน", "leaves": [["DOOR_NB21_F1Stud2L_", 58.7, -252.15, 1.5708], ["DOOR_NB21_F1Stud2R_", 60.7, -252.15, -1.5708]], "center": [59.7, 2.45, -252.15], "block": {"x0": 58.7, "x1": 60.7, "z0": -252.27, "z1": -252.03, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F2Meet", "label": "ประตูห้องประชุมย่อย ชั้น 2", "leaves": [["DOOR_NB21_F2MeetL_", -28.6, -252.15, 1.5708]], "center": [-28.1, 6.05, -252.15], "block": {"x0": -28.6, "x1": -27.6, "z0": -252.27, "z1": -252.03, "y0": 4.25, "y1": 6.8500000000000005}}, {"id": "F2Ctrl", "label": "ประตูห้องควบคุม", "leaves": [["DOOR_NB21_F2CtrlL_", 20.83, -252.15, 1.5708]], "center": [21.33, 6.05, -252.15], "block": {"x0": 20.83, "x1": 21.83, "z0": -252.27, "z1": -252.03, "y0": 4.25, "y1": 6.8500000000000005}}, {"id": "F1PrepHallA", "label": "ประตูข้างเวที", "leaves": [["DOOR_NB21_F1PrepHallAL_", -9.67, -260.5, 1.5708]], "center": [-9.67, 2.45, -260.0], "block": {"x0": -9.79, "x1": -9.55, "z0": -260.5, "z1": -259.5, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F1PrepHallB", "label": "ประตูข้างเวที", "leaves": [["DOOR_NB21_F1PrepHallBL_", -9.67, -254.7, 1.5708]], "center": [-9.67, 2.45, -254.2], "block": {"x0": -9.79, "x1": -9.55, "z0": -254.7, "z1": -253.7, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F2Council1", "label": "ประตูห้องสภาสถาบัน", "leaves": [["DOOR_NB21_F2Council1L_", 22.33, -257.9, 1.5708], ["DOOR_NB21_F2Council1R_", 22.33, -256.1, -1.5708]], "center": [22.33, 6.05, -257.0], "block": {"x0": 22.209999999999997, "x1": 22.45, "z0": -257.9, "z1": -256.1, "y0": 4.25, "y1": 7.05}}, {"id": "F1PrepBack", "label": "ประตูหลังห้องเตรียมอาหารว่าง", "leaves": [["DOOR_NB21_F1PrepBackL_", -16.6, -261.85, -1.5708], ["DOOR_NB21_F1PrepBackR_", -14.8, -261.85, 1.5708]], "center": [-15.7, 2.45, -261.85], "block": {"x0": -16.6, "x1": -14.8, "z0": -261.97, "z1": -261.73, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "F1GuestWC", "label": "ประตูห้องน้ำรับแขก", "leaves": [["DOOR_NB21_F1GuestWCL_", -19.4, -258.6, -1.5708]], "center": [-19.0, 2.45, -258.6], "block": {"x0": -19.4, "x1": -18.6, "z0": -258.72, "z1": -258.48, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F1Under", "label": "ประตูห้องใต้พื้นยก", "leaves": [["DOOR_NB21_F1UnderL_", 15.2, -254.9, 1.5708]], "center": [15.2, 2.45, -254.4], "block": {"x0": 15.08, "x1": 15.319999999999999, "z0": -254.9, "z1": -253.9, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "F1Ctrl", "label": "ประตูห้องควบคุม/เก็บของ", "leaves": [["DOOR_NB21_F1CtrlL_", 19.8, -260.9, 1.5708]], "center": [19.8, 2.45, -260.4], "block": {"x0": 19.68, "x1": 19.92, "z0": -260.9, "z1": -259.9, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "TLWC1", "label": "ประตูห้องน้ำหญิง", "leaves": [["DOOR_NB21_TLWC1L_", -32.9, -257.875, 1.5708]], "center": [-32.4, 2.45, -257.875], "block": {"x0": -32.9, "x1": -31.9, "z0": -257.995, "z1": -257.755, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "TLWC2", "label": "ประตูห้องน้ำหญิง", "leaves": [["DOOR_NB21_TLWC2L_", -32.9, -257.875, 1.5708]], "center": [-32.4, 6.05, -257.875], "block": {"x0": -32.9, "x1": -31.9, "z0": -257.995, "z1": -257.755, "y0": 4.25, "y1": 6.8500000000000005}}, {"id": "TLFront", "label": "ประตูทางเข้าโถงบันได-ลิฟต์", "leaves": [["DOOR_NB21_TLFrontL_", -36.0, -247.525, 1.5708], ["DOOR_NB21_TLFrontR_", -33.6, -247.525, -1.5708]], "center": [-34.8, 2.45, -247.525], "block": {"x0": -36.0, "x1": -33.6, "z0": -247.645, "z1": -247.405, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TLCorr1", "label": "ประตูโถงบันไดไปทางเดิน", "leaves": [["DOOR_NB21_TLCorr1L_", -31.125, -251.6, -1.5708], ["DOOR_NB21_TLCorr1R_", -31.125, -249.6, 1.5708]], "center": [-31.125, 2.45, -250.6], "block": {"x0": -31.245, "x1": -31.005, "z0": -251.6, "z1": -249.6, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TLRoom1", "label": "ประตูเข้าห้องรับแขก", "leaves": [["DOOR_NB21_TLRoom1L_", -31.125, -255.4, 1.5708], ["DOOR_NB21_TLRoom1R_", -31.125, -253.6, -1.5708]], "center": [-31.125, 2.45, -254.5], "block": {"x0": -31.245, "x1": -31.005, "z0": -255.4, "z1": -253.6, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TLCorr2", "label": "ประตูโถงบันไดไปทางเดิน", "leaves": [["DOOR_NB21_TLCorr2L_", -31.125, -251.6, -1.5708], ["DOOR_NB21_TLCorr2R_", -31.125, -249.6, 1.5708]], "center": [-31.125, 6.05, -250.6], "block": {"x0": -31.245, "x1": -31.005, "z0": -251.6, "z1": -249.6, "y0": 4.25, "y1": 7.05}}, {"id": "TLRoom2", "label": "ประตูเข้าห้องประชุมย่อย ชั้น 2", "leaves": [["DOOR_NB21_TLRoom2L_", -31.125, -255.4, 1.5708], ["DOOR_NB21_TLRoom2R_", -31.125, -253.6, -1.5708]], "center": [-31.125, 6.05, -254.5], "block": {"x0": -31.245, "x1": -31.005, "z0": -255.4, "z1": -253.6, "y0": 4.25, "y1": 7.05}}, {"id": "TRWC1", "label": "ประตูห้องน้ำชาย", "leaves": [["DOOR_NB21_TRWC1L_", 65.9, -257.875, 1.5708]], "center": [66.4, 2.45, -257.875], "block": {"x0": 65.9, "x1": 66.9, "z0": -257.995, "z1": -257.755, "y0": 0.6499999999999999, "y1": 3.2500000000000004}}, {"id": "TRWC2", "label": "ประตูห้องน้ำชาย", "leaves": [["DOOR_NB21_TRWC2L_", 65.9, -257.875, 1.5708]], "center": [66.4, 6.05, -257.875], "block": {"x0": 65.9, "x1": 66.9, "z0": -257.995, "z1": -257.755, "y0": 4.25, "y1": 6.8500000000000005}}, {"id": "TRFront", "label": "ประตูทางเข้าโถงบันได-ลิฟต์", "leaves": [["DOOR_NB21_TRFrontL_", 67.6, -247.525, 1.5708], ["DOOR_NB21_TRFrontR_", 70.0, -247.525, -1.5708]], "center": [68.8, 2.45, -247.525], "block": {"x0": 67.6, "x1": 70.0, "z0": -247.645, "z1": -247.405, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TRCorr1", "label": "ประตูโถงบันไดไปทางเดิน", "leaves": [["DOOR_NB21_TRCorr1L_", 65.125, -251.6, 1.5708], ["DOOR_NB21_TRCorr1R_", 65.125, -249.6, -1.5708]], "center": [65.125, 2.45, -250.6], "block": {"x0": 65.005, "x1": 65.245, "z0": -251.6, "z1": -249.6, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TRRoom1", "label": "ประตูเข้าห้องกิจการนักเรียน", "leaves": [["DOOR_NB21_TRRoom1L_", 65.125, -255.4, -1.5708], ["DOOR_NB21_TRRoom1R_", 65.125, -253.6, 1.5708]], "center": [65.125, 2.45, -254.5], "block": {"x0": 65.005, "x1": 65.245, "z0": -255.4, "z1": -253.6, "y0": 0.6499999999999999, "y1": 3.45}}, {"id": "TRCorr2", "label": "ประตูโถงบันไดไปทางเดิน", "leaves": [["DOOR_NB21_TRCorr2L_", 65.125, -251.6, 1.5708], ["DOOR_NB21_TRCorr2R_", 65.125, -249.6, -1.5708]], "center": [65.125, 6.05, -250.6], "block": {"x0": 65.005, "x1": 65.245, "z0": -251.6, "z1": -249.6, "y0": 4.25, "y1": 7.05}}, {"id": "TRRoom2", "label": "ประตูเข้าห้องสภาสถาบัน", "leaves": [["DOOR_NB21_TRRoom2L_", 65.125, -255.4, -1.5708], ["DOOR_NB21_TRRoom2R_", 65.125, -253.6, 1.5708]], "center": [65.125, 6.05, -254.5], "block": {"x0": 65.005, "x1": 65.245, "z0": -255.4, "z1": -253.6, "y0": 4.25, "y1": 7.05}}], "lifts": [{"id": "L", "label": "ลิฟต์ฝั่งซ้าย", "floors": [0.85, 4.45], "cab": [-38.2, -36.699999999999996, -254.85, -252.0], "door": {"x0": -37.95, "x1": -36.95, "z0": -252.1, "z1": -251.8}, "slide": 0.48, "center": [-37.45, 4.3, -252.4]}, {"id": "R", "label": "ลิฟต์ฝั่งขวา", "floors": [0.85, 4.45], "cab": [70.7, 72.2, -254.85, -252.0], "door": {"x0": 70.95, "x1": 71.95, "z0": -252.1, "z1": -251.8}, "slide": -0.48, "center": [71.45, 4.3, -252.4]}]};
+// ---------- อาคาร 21: ห้องประชุม 2 ชั้น (X -9.77..22.43, Z -261.7..-252.3) -> อัฒจันทร์ลาดขั้นบันได (Slope) ----------
+// เวทีเดิมฝั่งตะวันตก (X -9.57..-6.2) | พื้นหน้าเวทีชั้น 1 X -6.2..-3.2 (ประตู F1Hall1 เข้าตรงนี้) | ขั้นอัฒจันทร์ 22 ขั้น X -3.2..20.3 ไต่จาก 0.87 ถึง 4.45
+// = ระดับระเบียงชั้น 2 (X 20.3..22.43 ประตู F2Ctrl) | ใต้ขั้นช่วง X > 9.62 เป็นห้องเก็บของใต้อัฒจันทร์ (ประตู F1Hall2 / F1Under เดิมยังใช้ได้)
+const NB21_AUD = { x0: -3.2, x1: 20.3, y0: 0.87, y1: 4.45, n: 22, z0: -261.7, z1: -252.3,
+  aisles: [[-261.7, -260.8], [-257.6, -256.4], [-253.2, -252.3]], blocks: [[-260.8, -257.6], [-256.4, -253.2]], seatsPerBlock: 6 };
+function buildNB21Auditorium(g) {
+  const A = NB21_AUD, t = (A.x1 - A.x0) / A.n, r = (A.y1 - A.y0) / A.n;
+  const find = (n) => { let o = null; g.traverse(m => { if (!o && m.isMesh && m.name === n) o = m; }); return o; };
+  const unreg = (o) => { for (const arr of [walkableMeshes, obstacleMeshes, wallMeshes, doorMeshes]) { const i = arr.indexOf(o); if (i >= 0) arr.splice(i, 1); } _walkSet.delete(o); _obsSet.delete(o); };
+  const drop = (n) => { const o = find(n); if (!o) return; unreg(o); o.parent.remove(o); o.geometry.dispose(); };
+  // 1) รื้อเก้าอี้แถวราบเดิม + ราวกันตกยาวเดิมของระเบียงชั้น 2
+  for (const n of ['FURN_NB21_HallChair', 'FURN_NB21_HallChairLeg', 'WALL_NB21_VoidRail', 'WALL_NB21_VoidRailGlass']) drop(n);
+  const grp = new THREE.Group(); grp.name = 'NB21Auditorium'; g.add(grp);
+  // 2) เปลือกขั้นบันได (ลูกนอน + ลูกตั้ง) เป็น Mesh เดียว ใช้วัสดุพื้นไม้ห้องประชุมเดิม (UV 0.625/ม. ต่อลายพื้นเดิม)
+  const woodMat = [].concat(find('WALK_FLOOR_NB21_HallWood')?.material || new THREE.MeshStandardMaterial({ color: 0xa0703f }))[0];
+  const P = [], N = [], U = [], I = []; const K = 0.625;
+  const quad = (pts, nrm, uvs) => { const b = P.length / 3; for (let i = 0; i < 4; i++) { P.push(...pts[i]); N.push(...nrm); U.push(...uvs[i]); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  for (let k = 0; k < A.n; k++) {
+    const xa = A.x0 + k * t, xb = xa + t, yb = A.y0 + k * r, yt = yb + r;
+    quad([[xa, yb, A.z0], [xa, yb, A.z1], [xa, yt, A.z1], [xa, yt, A.z0]], [-1, 0, 0], [[-K * A.z0, K * yb], [-K * A.z1, K * yb], [-K * A.z1, K * yt], [-K * A.z0, K * yt]]);   // ลูกตั้ง
+    quad([[xa, yt, A.z0], [xa, yt, A.z1], [xb, yt, A.z1], [xb, yt, A.z0]], [0, 1, 0], [[-K * xa, -K * A.z0], [-K * xa, -K * A.z1], [-K * xb, -K * A.z1], [-K * xb, -K * A.z0]]);   // ลูกนอน
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); sg.setIndex(I);
+  sg.computeBoundingBox(); sg.computeBoundingSphere();
+  const shell = new THREE.Mesh(sg, woodMat); shell.name = 'WALK_STAIR_NB21_AuditoriumTiers'; shell.receiveShadow = !IS_MOBILE; shell.userData.role = 'walk'; grp.add(shell); registerWalkable(shell);
+  // 3) ผนังปิดใต้อัฒจันทร์ (ช่วงเตี้ยกว่า 2 ม. ปิดทึบ) -> เหลือห้องเก็บของใต้อัฒจันทร์ฝั่งตะวันออกที่สูงพอเดินได้
+  const wallMat = [].concat(find('WALL_NB21_RoomWall')?.material || new THREE.MeshStandardMaterial({ color: 0xeeeeea }))[0];
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const box = (name, x0, x1, y0, y1, z0, z1, mat, role) => {
+    const m = new THREE.Mesh(unit, mat); m.name = name; m.scale.set(x1 - x0, y1 - y0, z1 - z0); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.receiveShadow = !IS_MOBILE; m.userData.role = role || 'deco'; grp.add(m); m.updateMatrixWorld(true);
+    if (role === 'wall') registerObstacle(m, true); return m;
+  };
+  // ห้องใต้พื้นยกเดิม (WALL_NB21_UnderRoom สูงถึง 4.2) ทะลุขั้นอัฒจันทร์ช่วง X 15-17.5 -> กดยอดผนังลงใต้แนวมุมในของขั้นบันได
+  const ur = find('WALL_NB21_UnderRoom');
+  if (ur) {
+    ur.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(ur.matrixWorld).invert(), v = new THREE.Vector3();
+    const src = ur.geometry.attributes.position, arr = new Float32Array(src.count * 3);
+    for (let i = 0; i < src.count; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(ur.matrixWorld);
+      const lim = A.y0 + (v.x - A.x0) / t * r - 0.03; if (v.x < A.x1 && v.y > lim) v.y = lim;
+      v.applyMatrix4(inv); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z;
+    }
+    const old = ur.geometry; ur.geometry = old.clone(); ur.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3)); old.dispose();
+    ur.geometry.computeBoundingBox(); ur.geometry.computeBoundingSphere();
+  }
+  const kC = 12, xC = A.x0 + kC * t;
+  box('WALL_NB21_UnderTierWall', xC - 0.1, xC, A.y0, A.y0 + kC * r, A.z0, A.z1, wallMat, 'wall');
+  // 4) ราวกันตกระเบียงชั้น 2 ใหม่: เฉพาะแนวกลุ่มที่นั่ง เว้นช่องตรงทางเดินขั้นบันได 3 ช่อง
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xd8dade, roughness: 0.4, metalness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  for (const [za, zb] of A.blocks) {
+    box('WALL_NB21_BalconyRail', 20.28, 20.38, A.y1 + 1.04, A.y1 + 1.14, za, zb, railMat, 'wall');
+    box('WALL_NB21_BalconyRailGlass', 20.31, 20.35, A.y1 + 0.02, A.y1 + 1.04, za, zb, glassMat, 'wall').renderOrder = 2;
+    for (const zp of [za + 0.04, zb - 0.04]) box('DECO_NB21_BalconyPost', 20.27, 20.39, A.y1, A.y1 + 1.14, zp - 0.04, zp + 0.04, railMat);
+  }
+  // 5) เก้าอี้แดง: InstancedMesh 3 ชุด (ฐาน / เบาะ / พนัก) วางทุกขั้น 2 กลุ่มสมมาตร หันหน้าเข้าเวที (-X)
+  const seatsPerRow = A.blocks.length * A.seatsPerBlock, count = A.n * seatsPerRow;
+  const red = new THREE.MeshStandardMaterial({ color: 0xa3151d, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.6 });
+  const parts = [
+    ['FURN_NB21_AudSeatBase', new THREE.BoxGeometry(0.28, 0.37, 0.26), dark, 0.0, 0.195, true],
+    ['DECO_NB21_AudSeatCushion', new THREE.BoxGeometry(0.48, 0.1, 0.48), red, -0.02, 0.43, false],
+    ['FURN_NB21_AudSeatBack', new THREE.BoxGeometry(0.08, 0.58, 0.48), red, 0.25, 0.74, true]];
+  const m4 = new THREE.Matrix4();
+  for (const [name, geo, mat, ox, oy, obs] of parts) {
+    const im = new THREE.InstancedMesh(geo, mat, count); im.name = name; let i = 0;
+    for (let k = 0; k < A.n; k++) {
+      const cx = A.x0 + k * t + t * 0.55, fy = A.y0 + (k + 1) * r;
+      for (const [za, zb] of A.blocks) { const w = (zb - za) / A.seatsPerBlock; for (let s = 0; s < A.seatsPerBlock; s++) { m4.makeTranslation(cx + ox, fy + oy, za + w * (s + 0.5)); im.setMatrixAt(i++, m4); } }
+    }
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere();
+    im.castShadow = false; im.receiveShadow = !IS_MOBILE; im.userData.role = obs ? 'furn' : 'deco'; grp.add(im);
+    if (obs) registerObstacle(im, false);
+  }
+  // 6) จมูกบันไดสีอำพันตามทางเดิน 3 ช่อง (InstancedMesh เดียว)
+  const nose = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.012, 1), new THREE.MeshStandardMaterial({ color: 0xd9a441, emissive: 0x6b4a10, emissiveIntensity: 0.5 }), A.n * A.aisles.length);
+  let ni = 0;
+  for (let k = 0; k < A.n; k++) for (const [za, zb] of A.aisles) { m4.makeScale(1, 1, zb - za - 0.1).setPosition(A.x0 + k * t + 0.03, A.y0 + (k + 1) * r + 0.006, (za + zb) / 2); nose.setMatrixAt(ni++, m4); }
+  nose.name = 'DECO_NB21_AisleNosing'; nose.instanceMatrix.needsUpdate = true; nose.computeBoundingSphere(); grp.add(nose);
+  // 7) โครงรางไฟสปอตไลท์เหนือหน้าเวที (Low-poly) + โคมสปอต 6 ดวง (InstancedMesh) — แสงจริงใช้ PointLight เดิมของห้อง + 1 ดวงหน้าเวที
+  box('DECO_NB21_StageTruss', -5.95, -5.75, 6.75, 6.95, -261.2, -252.8, dark);
+  const can = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 0.26, 10), dark, 6), lens = new THREE.InstancedMesh(new THREE.CircleGeometry(0.085, 10), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), 6);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.6)), ql = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0.97, 'YXZ')), one = new THREE.Vector3(1, 1, 1);
+  for (let j = 0; j < 6; j++) {
+    const z = -260.4 + j * 1.36, pc = new THREE.Vector3(-5.85, 6.58, z);
+    can.setMatrixAt(j, m4.compose(pc, q, one));
+    lens.setMatrixAt(j, m4.compose(new THREE.Vector3(-5.85 - 0.08, 6.58 - 0.11, z), ql, one));
+  }
+  can.name = 'DECO_NB21_StageSpotCan'; lens.name = 'DECO_NB21_StageSpotLens'; for (const im of [can, lens]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); grp.add(im); }
+  for (const [lx, ly, lz, di, ni2, dist] of [[-7.4, 5.6, -257.0, 1.2, 2.6, 9], [15.0, 2.7, -258.0, 0.7, 1.6, 7]]) {   // หน้าเวที / ห้องใต้อัฒจันทร์
+    const pl = new THREE.PointLight(0xfff1dc, di, dist, 1.6); pl.position.set(lx, ly, lz); pl.userData.dayIntensity = di; pl.userData.nightIntensity = ni2; grp.add(pl);
+  }
+  grp.updateMatrixWorld(true);
+  rebuildColliders(true);
+}
 let NB21_RIDE = null;
 function setupNB21(g) {
   for (const d of NB21_META.doors) makeSwingDoor(g, { label: d.label, auto: true, center: new THREE.Vector3(...d.center), leaves: d.leaves, block: [d.block] });
   for (const L of NB21_META.lifts) setupNB21Lift(g, L);
+  buildNB21Auditorium(g);   // ห้องประชุมใหญ่ 2 ชั้น -> อัฒจันทร์ลาดขั้นบันไดเชื่อมชั้น 1-2
 }
 function setupNB21Lift(g, L) {
   const cab = new THREE.Group(); cab.name = 'NB21LiftCab' + L.id; g.add(cab); g.updateMatrixWorld(true);
