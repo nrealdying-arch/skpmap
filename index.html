@@ -7554,6 +7554,9 @@ function loop() {
     controls.update();
   }
 
+  // อัปเดตประตูก่อนย้ายกล้องไปมุมบุคคลที่ 3: ตรงนี้ camera.position ยังเป็นตำแหน่งตา "ตัวละคร" จริง
+  // (เดิมเรียกหลังถอยกล้อง 2.6-4.2 ม. -> ประตูอัตโนมัติไม่เปิดเมื่อเดินถึงหน้าประตู และกล่องกันชนบานปิดขวางเป็นกำแพงล่องหน)
+  updateInteractiveOpenables(dt);
   const third = walking && thirdPerson;
   if (walking && !dive) {
     const lx = dz(joyL.x), ly = dz(joyL.y);
@@ -7584,7 +7587,6 @@ function loop() {
     camera.rotation.set(pitch - 0.16, cy, 0, 'YXZ');
     camera.updateMatrixWorld();
   }
-  updateInteractiveOpenables(dt);
   updateLabels();
   updateLightBudget(dt);
   updateInteriorCulling(dt);
