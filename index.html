@@ -635,9 +635,9 @@ window.MAP_DATA = {
     // ===== อาคาร 1: ชั้น 1 =====
     { b: 1, f: 1, n: "ห้องสมุด", x: -64, z: -19.2, cx: -50, cz: -19.2, look: "W", w: 26, d: 38,
       plan: "งานวิทยบริการและห้องสมุด", equip: "ชั้นหนังสือ โต๊ะอ่านหนังสือ คอมพิวเตอร์สืบค้น เครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "กลุ่มบริหารงานบุคคล", x: -66.2, z: 26.0, cx: -48, cz: 22.7, look: "W", w: 22.7, d: 19.9,
+    { b: 1, f: 1, n: "กลุ่มบริหารงานบุคคล", x: -66.2, z: 34.6, cx: -48, cz: 22.7, look: "W", w: 22.7, d: 37.0,
       plan: "กลุ่มบริหารงานบุคคล (ระหว่างห้องสมุดกับห้องประชาสัมพันธ์) — ประตูกระจกบานคู่ แตะ/คลิกหรือกด F เพื่อเปิด-ปิด", equip: "โต๊ะประชุมไม้ปลายโค้งพร้อมเก้าอี้ส้ม ตู้ไม้บานกระจกและประกาศสีเหลือง ตู้เตี้ยบานเลื่อนกระจก (แฟ้มสันดำป้ายเขียว) ตู้ลิ้นชักเหล็ก โต๊ะทำงานเทาเข้ม 6 ชุดพร้อมคอมพิวเตอร์ ตู้ขาวบานกระจก พื้นไม้เข้ม/ไม้อ่อน แถบไม้ผนัง หลอดฟลูออเรสเซนต์ ดาวน์ไลท์ เครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -63.8, z: 67.9, cx: -65.1, cz: 82.8, look: "N", w: 18.4, d: 17.1,
+    { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -63.8, z: 64.9, cx: -65.1, cz: 82.8, look: "N", w: 18.4, d: 23.2,
       plan: "งานประชาสัมพันธ์และโถงต้อนรับ (ด้านขวาของห้องน้ำชั้น 1 อาคารเฉลิมพระเกียรติ)", equip: "พื้นลายไม้ ผนังมู่ลี่และแอร์ เคาน์เตอร์เสียงตามสายไมค์ก้านยาว-ตู้แร็ค เครื่องพิมพ์และถาดเอกสารเขียวมิ้นต์ โต๊ะทำงานพร้อมตู้เย็น-ไมโครเวฟ ตู้เอกสารสีน้ำเงินและเขียว-ขาว โต๊ะกลางผ้าลายดอก และชั้นวางของ 4 ชั้น • ส่วนห้องด้านหลังที่รวมพื้นที่: โต๊ะทำงาน 2 กลุ่ม (8 ที่นั่ง) โต๊ะประชุม 8 ที่นั่ง ทีวีจอใหญ่ ตู้เอกสารไม้/ตู้เหล็ก เครื่องถ่ายเอกสาร บอร์ดข่าว" },
     { b: 1, f: 1, n: "ห้องช่อกุหลาบ", x: -31.7, z: 94.8, cx: -34.7, cz: 86.2, look: "S", w: 18.6, d: 13.0,
       plan: "ห้องรับรองและประชุมช่อกุหลาบ (CHOKULARB ROOM)", equip: "ฉากหลังทูโทนสีม่วงและป้ายชื่อโรงเรียน พรมแดงลายไทย แท่นพระบรมฉายาลักษณ์ ชุดเก้าอี้ไม้สัก VIP โต๊ะกลางดอกไม้ โคมไฟระย้าคริสตัล โปรเจกเตอร์ โต๊ะพิธีคลุมผ้าสีฟ้า-ชมพู ลำโพง และเครื่องปรับอากาศ" },
@@ -3328,6 +3328,7 @@ function buildPRLobby() {
       }
     });
     anchor.add(interior);
+    PRHR.pr = interior; remodelPRHR();
     const extLight = new THREE.PointLight(0xfff4e6, 1.2, 7.0, 1.5);   // ไฟมุมรับรอง/ตู้โชว์รางวัล ส่วนที่ขยายใหม่ (local x 6.5..10.5)
     extLight.position.set(8.4, 3.2, -2.1); extLight.userData.dayIntensity = 1.2; extLight.userData.nightIntensity = 2.6; anchor.add(extLight);
     prLobbyGroup.updateMatrixWorld(true);
@@ -4143,15 +4144,147 @@ function makeSwingDoor(g, opts) {
   interactiveOpenables.push(item);
   return item;
 }
+// ---------- ผังใหม่ชั้น 1: ห้องประชาสัมพันธ์ (ห้องหลัง) <-> ห้องกลุ่มบริหารงานบุคคล ----------
+// เดิม: ห้องบุคคล Z 16.1..36 | ลานว่าง Z 36..53.2 | ก้อนผนังทึบ + ทางเดินแคบ Z 53.2..59.3 | ห้องหลังประชาสัมพันธ์ Z 59.3..72
+// ใหม่: ห้องบุคคลขยายถึง Z 53.1 | ผนังร่วม Z 53.1..53.3 + ประตูกระจกบานเลื่อนคู่ (X -65.3..-62.3 แกนเดียวกับโต๊ะประชุม/ทีวีห้องประชาสัมพันธ์)
+//       ห้องประชาสัมพันธ์ขยายลงถึง Z 53.3 (ย้ายตู้เอกสาร/ป้ายผนังใต้ตามมา) ; ลบทางเดินแคบและประตูไม้เดิม (ปิดเป็นผนังเรียบ)
+const PRHR = { hr: null, pr: null, done: false, wallZ0: 53.1, wallZ1: 53.3, doorX0: -65.3, doorX1: -62.3, doorTop: 3.75, floorY: 1.17, ceilY: 4.75 };
+function remodelPRHR() {
+  const C = PRHR; if (C.done || !C.hr || !C.pr) return; C.done = true;
+  const hr = C.hr, pr = C.pr; hr.updateMatrixWorld(true); pr.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), inv = new THREE.Matrix4();
+  const find = (root, n) => { let r = null; root.traverse(o => { if (!r && o.isMesh && (o.name === n || o.parent?.name === n)) r = o; }); return r; };
+  const unreg = (o) => {
+    for (const arr of [walkableMeshes, obstacleMeshes, wallMeshes, doorMeshes]) { const i = arr.indexOf(o); if (i >= 0) arr.splice(i, 1); }
+    _walkSet.delete(o); _obsSet.delete(o);
+  };
+  const drop = (root, n) => { const o = find(root, n); if (!o) return; unreg(o); o.parent.remove(o); o.geometry.dispose(); };
+  // แก้จุดยอดในพิกัดโลก (แยกสำเนา geometry เฉพาะชิ้นนั้น)
+  const editVerts = (o, fn) => {
+    if (!o) return; o.updateMatrixWorld(true); inv.copy(o.matrixWorld).invert();
+    const src = o.geometry.attributes.position, arr = new Float32Array(src.count * 3);
+    for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); fn(v); v.applyMatrix4(inv); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; }
+    const old = o.geometry; o.geometry = old.clone(); o.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3)); old.dispose();
+    o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+  };
+  const moveWorld = (o, dx, dz) => { if (!o) return; o.getWorldPosition(v); v.x += dx; v.z += dz; o.parent.worldToLocal(v); o.position.copy(v); o.updateMatrixWorld(true); };
+  // ซ่อนสามเหลี่ยมที่จุดศูนย์กลางเข้าเงื่อนไข (เช่น ทีวีเดิมที่ตรงกับช่องประตู)
+  const cutTris = (o, test) => {
+    if (!o || !o.geometry.index) return; o.updateMatrixWorld(true);
+    if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
+    const pos = o.geometry.attributes.position, idx = o.geometry.index.array; let n = 0;
+    for (let t = 0; t < idx.length; t += 3) {
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, idx[t + k]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; cz += v.z; }
+      if (test(cx / 3, cy / 3, cz / 3)) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
+    }
+    if (n) o.geometry.index.needsUpdate = true;
+  };
+  // พื้น/ฝ้าส่วนขยาย: ระนาบใหม่ที่ต่อลาย UV จากชิ้นเดิม (fit u,v = a*x + b*z + c จากผิวบนของชิ้นเดิม) ใช้วัสดุร่วมกับชิ้นเดิม
+  const planeExt = (o, x0, x1, z0, z1, y, name, walk) => {
+    if (!o) return null; o.updateMatrixWorld(true);
+    const pos = o.geometry.attributes.position, uv = o.geometry.attributes.uv, nor = o.geometry.attributes.normal; let ymax = -1e9; const P = [];
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); ymax = Math.max(ymax, v.y); P.push([v.x, v.y, v.z, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, nor ? nor.getY(i) : 1]); }
+    const top = P.filter(p => p[1] > ymax - 0.005 && Math.abs(p[5]) > 0.9);   // เฉพาะจุดยอดของผิวบน (ตัดขอบด้านข้างที่ UV ต่างกันออก)
+    const fit = (k) => {   // กำลังสองน้อยที่สุด 3 ตัวแปร
+      let sxx = 0, sxz = 0, szz = 0, sx = 0, sz = 0, n = top.length, sxu = 0, szu = 0, su = 0;
+      for (const p of top) { sxx += p[0] * p[0]; sxz += p[0] * p[2]; szz += p[2] * p[2]; sx += p[0]; sz += p[2]; sxu += p[0] * p[k]; szu += p[2] * p[k]; su += p[k]; }
+      const M = new THREE.Matrix3().set(sxx, sxz, sx, sxz, szz, sz, sx, sz, n); const det = M.determinant();
+      if (Math.abs(det) < 1e-9) return [0, 0, su / Math.max(1, n)];
+      const r = new THREE.Vector3(sxu, szu, su).applyMatrix3(M.invert()); return [r.x, r.y, r.z];
+    };
+    const fu = fit(3), fv = fit(4);
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    const gp = g.attributes.position, gu = g.attributes.uv;
+    for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gu.setXY(i, fu[0] * x + fu[1] * z + fu[2], fv[0] * x + fv[1] * z + fv[2]); }
+    const m = new THREE.Mesh(g, o.material); m.name = name; m.receiveShadow = !IS_MOBILE; m.userData.role = walk ? 'walk' : 'wall';
+    hr.add(m); if (walk) registerWalkable(m); return m;
+  };
+  const wallMat = [].concat(find(hr, 'WALL_HR_SouthLining')?.material || new THREE.MeshStandardMaterial({ color: 0xf1f0ec }))[0];
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);   // กล่องหน่วยใช้ร่วมทุกผนังใหม่ (ปรับขนาดด้วย scale)
+  const addBox = (name, x0, x1, y0, y1, z0, z1, mat, reg = true) => {
+    const m = new THREE.Mesh(boxGeo, mat); m.name = name; m.scale.set(x1 - x0, y1 - y0, z1 - z0); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.castShadow = !IS_MOBILE; m.receiveShadow = !IS_MOBILE; m.userData.role = 'wall'; hr.add(m); m.updateMatrixWorld(true); if (reg) registerObstacle(m, true); return m;
+  };
+
+  // ---- 1) ห้องบุคคล: เอาผนังกั้นเหนือ (Z 36) ประตูไม้เชื่อม ทางเดินแคบ ออก ----
+  for (const n of ['WALL_HR_NorthPartition', 'WALL_HR_NorthDoorFrame', 'DECO_HR_LinkSignPlate', 'DOOR_HR_LinkLeaf_Wood', 'DOOR_HR_LinkLeaf_Panel', 'DOOR_HR_LinkLeaf_Handle',
+                   'WALK_FLOOR_HR_LinkFloor', 'DECO_HR_LinkLining', 'WALL_HR_LinkNorthFrame', 'WALL_HR_LinkSouthFrame']) drop(hr, n);
+  cutTris(find(hr, 'DECO_HR_Downlight'), (x, y, z) => z > 36.2);   // ดาวน์ไลท์ในทางเดินแคบเดิม
+  // ก้อนผนังทึบเดิม (X -90.84..-54.44) เหลือเฉพาะช่วงทิศตะวันตกของห้องประชาสัมพันธ์ (X < -73.02)
+  editVerts(find(hr, 'WALL_HR_StructBlock'), (p) => { if (p.x > -73.02) p.x = -73.02; });
+  // ---- 2) ขยายห้องบุคคลถึงผนังร่วม ----
+  planeExt(find(hr, 'WALK_FLOOR_HR_DarkWood'), -63.0, -54.82, 36.0, C.wallZ0, C.floorY, 'WALK_FLOOR_HR_DarkWoodExt', true);
+  planeExt(find(hr, 'WALK_FLOOR_HR_LightWood'), -77.5, -63.0, 36.0, C.wallZ0, C.floorY, 'WALK_FLOOR_HR_LightWoodExt', true);
+  const hc = planeExt(find(hr, 'WALL_HR_Ceiling'), -77.5, -54.82, 36.0, C.wallZ0, C.ceilY, 'DECO_HR_CeilingExt', false);
+  editVerts(find(hr, 'DECO_HR_WoodBand'), (p) => { if (p.z > 35.5) p.z += C.wallZ0 - 36.0; });   // คิ้วไม้รอบห้องเลื่อนตามผนังใหม่
+  addBox('WALL_HR_WestExt', -77.65, -77.5, 1.14, C.ceilY, 36.0, C.wallZ0, wallMat);                   // ผนังทิศตะวันตกส่วนขยาย
+  // ตู้ไม้บานกระจกผนังเหนือ ย้ายไปชิดผนังร่วมใหม่ (เยื้องตะวันออกไม่ให้ชนช่องประตู)
+  for (const n of ['FURN_HR_TeakCabinetN', 'WALL_HR_CabinetGlassN']) moveWorld(find(hr, n), 0.6, C.wallZ0 - 35.97);
+  // ชุดโต๊ะคอมพิวเตอร์ 2 แถวฝั่งตะวันตก (X -73..-67) จำลองเพิ่มในส่วนขยาย (Mesh ใหม่ใช้ geometry/วัสดุร่วมกับชุดเดิม)
+  for (const n of ['FURN_HR_Desk', 'DECO_HR_Monitor', 'DECO_HR_Screen', 'DECO_HR_Keyboard', 'FURN_HR_ChairBlack', 'FURN_HR_ChairLeg']) {
+    const o = find(hr, n); if (!o) continue;
+    const c = o.clone(); c.name = n + '_Ext'; o.parent.add(c); c.position.z += 19.4; c.updateMatrixWorld(true);
+    if (/Chair/.test(n)) { c.geometry = o.geometry.clone(); c.geometry.userData.ownIndex = false; cutTris(c, (x) => x > -66.0); }   // เฉพาะเก้าอี้ชุดโต๊ะคอม
+    if (/^FURN_/.test(n)) registerObstacle(c, false);
+  }
+  // ---- 3) ห้องประชาสัมพันธ์: ขยายลงใต้ถึงผนังร่วม ----
+  const dzPR = C.wallZ1 - 59.34;
+  for (const n of ['FURN_PRI_BRFileCabinet', 'DECO_PRI_BRCabinetHandle', 'DECO_PRI_BRCabinetSeam', 'DECO_PRI_BRFolders', 'FURN_PRI_BRSteelCabinet', 'DECO_PRI_BRBanner']) moveWorld(find(pr, n), 0, dzPR);
+  drop(pr, 'FURN_PRI_BRTV'); cutTris(find(pr, 'DECO_PRI_BRScreen'), (x, y, z) => z < 59.8);   // ทีวีเดิมอยู่ตรงช่องประตูใหม่ (ป้ายสีบานเย็น 2 แผ่นขนาบประตูแทน)
+  for (const n of ['FURN_PRI_BRPlantPot', 'DECO_PRI_BRPlant']) editVerts(find(pr, n), (p) => { if (p.z < 60.3) p.z += dzPR; });   // ต้นไม้มุมผนังใต้
+  planeExt(find(pr, 'WALK_FLOOR_PRI_BRFloor'), -73.02, -54.64, C.wallZ1, 59.32, C.floorY, 'WALK_FLOOR_PRI_BRFloorExt', true);
+  planeExt(find(pr, 'WALL_PRI_BRCeiling'), -73.02, -54.64, C.wallZ1, 59.32, 4.75, 'DECO_PRI_CeilingExt', false);
+  // ---- 4) ผนังร่วม Z 53.1..53.3 + ช่องประตูกระจกบานเลื่อนคู่ ----
+  const z0 = C.wallZ0, z1 = C.wallZ1, wy0 = 1.14, wy1 = 8.2;
+  addBox('WALL_PRHR_SharedW', -77.5, C.doorX0, wy0, wy1, z0, z1, wallMat);
+  addBox('WALL_PRHR_SharedE', C.doorX1, -54.82, wy0, wy1, z0, z1, wallMat);
+  addBox('WALL_PRHR_Lintel', C.doorX0, C.doorX1, C.doorTop, wy1, z0, z1, wallMat);
+  const aluMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.45, metalness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  // วงกบอะลูมิเนียมรอบช่อง (ไม่กันชน: บางและอยู่ในแนวผนัง)
+  const jw = 0.06;
+  addBox('DECO_PRHR_JambL', C.doorX0, C.doorX0 + jw, C.floorY, C.doorTop, z0 - 0.02, z1 + 0.02, aluMat, false);
+  addBox('DECO_PRHR_JambR', C.doorX1 - jw, C.doorX1, C.floorY, C.doorTop, z0 - 0.02, z1 + 0.02, aluMat, false);
+  addBox('DECO_PRHR_Head', C.doorX0, C.doorX1, C.doorTop - jw, C.doorTop, z0 - 0.02, z1 + 0.02, aluMat, false);
+  addBox('DECO_PRHR_Track', C.doorX0 - 1.45, C.doorX1 + 1.45, C.doorTop - 0.1, C.doorTop + 0.02, z1 + 0.02, z1 + 0.1, aluMat, false);   // รางเลื่อนฝั่งประชาสัมพันธ์
+  // บานเลื่อน 2 บาน (เลื่อนออกด้านข้างทับผนังฝั่งประชาสัมพันธ์) : geometry กรอบ/กระจก/มือจับใช้ร่วมกัน
+  const lw = (C.doorX1 - C.doorX0) / 2 + 0.03, lh = C.doorTop - 0.1 - C.floorY - 0.02, lz = z1 + 0.06, fr = 0.05;
+  const gGlass = new THREE.BoxGeometry(lw - 2 * fr, lh - 2 * fr, 0.012), gStile = new THREE.BoxGeometry(fr, lh, 0.04), gRail = new THREE.BoxGeometry(lw, fr, 0.04), gHandle = new THREE.BoxGeometry(0.03, 0.7, 0.06);
+  const door = { label: 'ประตูกระจกบานเลื่อนเชื่อมห้องประชาสัมพันธ์-ห้องบุคคล', parts: [], interact: [], open: false, t: 0, target: 0, moving: false, auto: true,
+    center: new THREE.Vector3((C.doorX0 + C.doorX1) / 2, 2.6, (z0 + z1) / 2),
+    block: [{ x0: C.doorX0, x1: C.doorX1, y0: 1.0, y1: C.doorTop, z0: z0 - 0.05, z1: lz + 0.05 }],
+    toggle(silent) { this.open = !this.open; this.target = this.open ? 1 : 0; this.moving = true; if (!silent) toast((this.open ? 'เปิด' : 'ปิด') + 'ประตูกระจกบานเลื่อนแล้ว', 1600); },
+    update(dt) {
+      if (!this.moving) return;
+      this.t = this.target > this.t ? Math.min(this.target, this.t + dt * 1.3) : Math.max(this.target, this.t - dt * 1.3);
+      const e = this.t * this.t * (3 - 2 * this.t);
+      for (const p of this.parts) { p.g.position.x = p.x + p.dir * (lw - 0.08) * e; p.g.updateMatrixWorld(true); }
+      if (this.t === this.target) this.moving = false;
+    } };
+  for (const dir of [-1, 1]) {
+    const leaf = new THREE.Group(); leaf.name = 'DOOR_PRHR_SlideLeaf' + (dir < 0 ? 'W' : 'E');
+    const x = dir < 0 ? C.doorX0 + lw / 2 : C.doorX1 - lw / 2; leaf.position.set(x, C.floorY + 0.01 + lh / 2, lz);
+    const parts = [[gGlass, glassMat, 0, 0], [gStile, aluMat, -lw / 2 + fr / 2, 0], [gStile, aluMat, lw / 2 - fr / 2, 0], [gRail, aluMat, 0, lh / 2 - fr / 2], [gRail, aluMat, 0, -lh / 2 + fr / 2],
+                   [gHandle, aluMat, -dir * (lw / 2 - 0.14), 0.05]];
+    for (const [g, m, px, py] of parts) { const me = new THREE.Mesh(g, m); me.position.set(px, py, 0); me.name = leaf.name + '_Part'; if (m === glassMat) me.renderOrder = 2; leaf.add(me); door.interact.push(me); }
+    hr.add(leaf); leaf.updateMatrixWorld(true); door.parts.push({ g: leaf, x, dir });
+  }
+  interactiveOpenables.push(door);
+  // ไฟส่วนขยาย 2 ห้อง (ใช้ระบบไฟกลางวัน/กลางคืนเดิม)
+  for (const [lx, lz2, di, ni] of [[-70.0, 41.5, 1.0, 2.2], [-59.0, 41.5, 1.0, 2.2], [-64.0, 49.0, 0.9, 2.0], [-63.8, 56.2, 0.9, 2.0]]) {
+    const pl = new THREE.PointLight(0xfff1dc, di, 10, 1.6); pl.position.set(lx, 4.3, lz2); pl.userData.dayIntensity = di; pl.userData.nightIntensity = ni; hr.add(pl);
+  }
+  hr.updateMatrixWorld(true); pr.updateMatrixWorld(true);
+  rebuildColliders(true);
+}
 // ห้องกลุ่มบริหารงานบุคคล ชั้น 1: ประตูกระจกบานคู่หน้าห้อง (X≈-54.5, Z 21.08..24.27) + ประตูไม้เชื่อมภายในไปห้องประชาสัมพันธ์ (Z 36.0, X -56.45..-55.15)
 // ปิด = กันชนด้วยกล่องไดนามิก (ไม่ต้อง rebuildColliders) / เปิดเกิน 70% = เดินผ่านได้ ; เดินเข้าใกล้ในโหมดเดินจะเปิดให้อัตโนมัติ
 function setupHRDoor(g) {
   makeSwingDoor(g, { label: 'ประตูห้องกลุ่มบริหารงานบุคคล', auto: true, center: new THREE.Vector3(-54.5, 2.6, 22.7),
     leaves: [['DOOR_HR_LeafS_', -54.5, 21.18, -Math.PI / 2], ['DOOR_HR_LeafN_', -54.5, 24.17, Math.PI / 2]],
     block: [{ x0: -54.62, x1: -54.38, y0: 1.0, y1: 4.7, z0: 21.08, z1: 24.27 }] });
-  makeSwingDoor(g, { label: 'ประตูเชื่อมห้องประชาสัมพันธ์', auto: true, center: new THREE.Vector3(-55.8, 2.4, 36.08),
-    leaves: [['DOOR_HR_LinkLeaf_', -55.17, 36.075, -Math.PI / 2]],
-    block: [{ x0: -56.45, x1: -55.15, y0: 1.0, y1: 4.5, z0: 35.98, z1: 36.17 }] });
+  PRHR.hr = g; remodelPRHR();   // ประตูไม้เชื่อมเดิม (Z 36) ถูกแทนด้วยผังใหม่: ห้องบุคคลขยายถึงประตูกระจกบานเลื่อนคู่ (Z 53.2)
 }
 // เปิด-ปิดประตูอัตโนมัติเมื่อผู้เล่นเดินเข้าใกล้ (ตรวจทุก 0.25 วินาที ไม่ใช่ทุกเฟรม)
 let _autoDoorT = 0;
