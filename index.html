@@ -894,7 +894,7 @@ const canvas = $('c');
 // ---------- ระดับคุณภาพภาพ 3 ระดับ: 0 = ลื่นไหลสุด (Ultra Low), 1 = ปกติ, 2 = คมชัด (มือถือ/แท็บเล็ตเริ่มที่ลื่นไหลสุด คอมพิวเตอร์เริ่มที่ปกติ) ----------
 //  lite = ใช้วัสดุ Lambert แทน PBR (MeshStandard) · shadows: 0 ปิด, 1 เงานิ่ง (วาดใหม่เฉพาะตอนฉากเปลี่ยน), 2 เงาตามตัวละคร · fps = เพดานเฟรมเรต (0 = ไม่จำกัด)
 const QUALITY_PRESETS = [
-  { name: 'ลื่นไหลสุด', pr: 0.85, prMin: 0.6, shadows: 0, shadowMap: 512, lights: 2, cullNear: 22, cullWalk: 32, fogNear: 240, fogFar: 900, far: 1100, lite: true, fps: 30 },
+  { name: 'ลื่นพิเศษ (มือถือ)', pr: 0.85, prMin: 0.6, shadows: 0, shadowMap: 512, lights: 2, cullNear: 22, cullWalk: 32, fogNear: 240, fogFar: 900, far: 1100, lite: true, fps: 30 },
   { name: 'ปกติ', pr: 1.0, prMin: 0.75, shadows: 1, shadowMap: 1024, lights: 4, cullNear: 35, cullWalk: 55, fogNear: 400, fogFar: 1300, far: 1900, lite: true, fps: 60 },
   { name: 'คมชัด', pr: 1.5, prMin: 1.0, shadows: 2, shadowMap: 2048, lights: 8, cullNear: 70, cullWalk: 110, fogNear: 550, fogFar: 1400, far: 3500, lite: false, fps: 0 }
 ];
@@ -1641,7 +1641,7 @@ async function loadRobloxModels() {
       buildChokularbRoom();     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
       buildCom4Room();          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
-      Promise.allSettled(customModelPromises).then(() => rebuildColliders(true));
+      Promise.allSettled(customModelPromises).then(() => { rebuildColliders(true); trimSmallPropShadows(); });
     }
     scene.updateMatrixWorld(true);
     rebuildColliders(true);
@@ -5674,7 +5674,7 @@ $('rotateGo').addEventListener('click', () => { enterFullscreen(); dismissRotate
 (_portraitMQ.addEventListener ? _portraitMQ.addEventListener('change', updateRotateTip) : _portraitMQ.addListener(updateRotateTip));
 addEventListener('orientationchange', () => setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); updateRotateTip(); }, 250));
 { let _rt = 0; const _rtI = setInterval(() => { updateRotateTip(); if (++_rt > 40) clearInterval(_rtI); }, 1500); }
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, get openables() { return interactiveOpenables; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, get openables() { return interactiveOpenables; }, get drawInfo() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, trimSmallPropShadows, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -6536,8 +6536,12 @@ function moveWithCollision(ox, oz, footY, moveX, moveZ) {
       let hit = sweepCapsule(pos.x, pos.z, pos.y, dirX, dirZ, d);
       if (hit && hit.dist < PLAYER_RADIUS + d + 0.05) {
         // ขั้นบันไดที่ลูกตั้งถูกนับเป็นสิ่งกีดขวาง: ถ้าพื้นเดินได้ถัดไปสูงไม่เกิน 0.65 ม. ให้ก้าวขึ้นแล้วลองใหม่จากระดับเท้าที่สูงขึ้น
-        const ax = pos.x + dirX * (hit.dist + 0.06), az = pos.z + dirZ * (hit.dist + 0.06);
-        const gA = groundAt(ax, az, pos.y + 0.66, false);
+        // หาขั้นถัดไปหลายระยะ (ระยะชน / หน้าแคปซูล / เลยหน้าแคปซูล) — กรณีเรย์รอบจุดหมายรายงานระยะสั้นกว่าตำแหน่งลูกตั้งจริง
+        let gA = -Infinity;
+        for (const pd of [hit.dist + 0.06, PLAYER_RADIUS + 0.06, PLAYER_RADIUS + 0.18]) {
+          const g = groundAt(pos.x + dirX * pd, pos.z + dirZ * pd, pos.y + 0.66, false);
+          if (g > pos.y + 0.02 && g <= pos.y + 0.65) { gA = g; break; }
+        }
         if (gA > pos.y + 0.02 && gA <= pos.y + 0.65) {
           const hit2 = sweepCapsule(pos.x, pos.z, gA, dirX, dirZ, d);
           if (!hit2 || hit2.dist > hit.dist + 0.04) { pos.y = gA; hit = hit2; }
@@ -6855,6 +6859,18 @@ function setNight(on) {
   }
 }
 
+// ปิดการทอดเงาของเฟอร์นิเจอร์/พร็อปภายใน (โต๊ะ เก้าอี้ ป้าย เอกสาร ฯลฯ) — คงเงาเฉพาะโครงสร้าง ผนัง ต้นไม้ และของภายนอกขนาดใหญ่ (ลดภาระ shadow pass)
+function trimSmallPropShadows() {
+  let n = 0;
+  scene.traverse(o => {
+    if (!o.isMesh || !o.castShadow) return;
+    const nm = o.name || o.parent?.name || '';
+    if (!/^(FURN|DECO)_/.test(nm) || /exterior|Tree|Fence|Pillar|WalkColumn|Canopy|Monument|Shrine|Statue/i.test(nm)) return;
+    o.castShadow = false; n++;
+  });
+  if (n) renderer.shadowMap.needsUpdate = true;
+  return n;
+}
 function setQuality(q) {
   QUALITY = q; const p = QP();
   try { localStorage.setItem('skp-quality', String(q)); } catch (e) {}
@@ -7430,7 +7446,7 @@ function updateLiteMaterials(dt) {
 }
 // ซ่อนโมเดลปั้นภายในอาคาร (ห้องสมุด ห้องประชุม ห้องวิชาการ ฯลฯ) เมื่ออยู่ไกล
 let _scT = 0; const _scParts = new Map();
-const SCULPT_INTERIOR_RE = /Interior|Muankularb|Com4|Chokularb|TechCenter|AdminWall|ElevatorCorridor|Janitor|DomeCorridor|RearDoor|LibraryEntrance|PRLobby|Cabin/i;
+const SCULPT_INTERIOR_RE = /Interior|Muankularb|Com4|Chokularb|TechCenter|AdminWall|ElevatorCorridor|Janitor|DomeCorridor|RearDoor|LibraryEntrance|PRLobby|Cabin|WomenWC|F1Restroom|CanteenStalls|NB21Inside/i;
 function updateSculptCulling(dt) {
   _scT -= dt; if (_scT > 0) return; _scT = 0.3;
   if (_scParts.size === 0 || (_scT2 = (_scT2 || 0) + 1) % 10 === 0) {
