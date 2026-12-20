@@ -7885,15 +7885,109 @@ function loop() {
     if (QP().shadows === 2) { if (++_shadowTick >= (walking ? 3 : 8)) { _shadowTick = 0; renderer.shadowMap.needsUpdate = true; } }
     else { _shadowSigT -= dt; if (_shadowSigT <= 0) { _shadowSigT = 1; const sig = sceneSignature(); if (sig !== _shadowSig) { _shadowSig = sig; renderer.shadowMap.needsUpdate = true; } } }
   }
+  if (TOUR && TOUR.started) { TOUR.t = Math.min(TOUR.dur, TOUR.t + dt); TOUR.apply(); }   // ทัวร์ ?tour=nb21 (ดูสด)
   updateDynamicResolution();
   renderer.render(scene, camera);
   updateFpsMeter();
   if (eye) { camera.position.copy(eye); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); }
 }
+
+// ---------- โหมดทัวร์วิดีโออาคาร 21 (เปิดด้วย ?tour=nb21 เท่านั้น — ไม่กระทบการใช้งานปกติ) ----------
+// กล้องบินตาม CatmullRomCurve3 (centripetal) ผ่านคีย์เฟรมเวลา + ป้ายชื่อห้องมุมล่างซ้าย + Fade เข้า/ออก ; ซ่อน UI ทั้งหมด
+// window.__tourFrame(t) = เรนเดอร์เฟรม ณ เวลา t วินาที แล้วคืนภาพ JPEG (ใช้กับสคริปต์อัดวิดีโอ tools/record_nb21_tour.mjs)
+const TOUR = new URLSearchParams(location.search).get('tour') === 'nb21' ? { t: 0, started: false, manual: false } : null;
+if (TOUR) {
+  const K = [   // [เวลา(วินาที), ตำแหน่งกล้อง, จุดมอง]
+    [0, [17, 16, -200], [17, 6, -250]], [6, [33, 3.4, -229], [42, 2.6, -252]], [10, [49, 2.5, -245.5], [49, 2.2, -252]],
+    [13, [49, 2.4, -250.5], [49.6, 2.0, -256]], [16.5, [50.2, 2.3, -255.4], [58, 1.6, -259.5]], [19.5, [49, 2.4, -250.6], [30, 2.3, -250.6]],
+    [25.5, [0, 2.4, -250.6], [-20, 2.3, -250.6]], [29.5, [-22.9, 2.4, -250.5], [-23, 2.0, -256]], [32.5, [-23.6, 2.3, -255.2], [-28.5, 1.4, -259.5]],
+    [35.5, [-18.5, 2.4, -250.6], [-15, 2.1, -256]], [38.5, [-15, 2.3, -255.2], [-12.8, 1.4, -260]], [41.5, [-6.2, 2.4, -250.6], [-4.3, 2.2, -256]],
+    [44.5, [-4.5, 2.4, -254.6], [-9.5, 3.0, -257]], [47.5, [-3.6, 2.5, -257], [-9.6, 3.4, -257]], [50, [-1.2, 2.8, -256.4], [10, 3.6, -258.5]],
+    [54, [8, 4.3, -257], [20, 5.6, -257]], [58, [19.4, 6.1, -257], [21.6, 6.1, -254]], [61.5, [21.3, 7.3, -253.6], [0, 2.4, -257.5]],
+    [64.5, [21.2, 6.1, -257], [30, 5.9, -257]], [67.5, [26.5, 6.1, -257], [40, 5.6, -257.5]], [70, [35, 6.3, -256.2], [50, 5.4, -258.5]]];
+  const K2 = [[70.5, [62, 17, -207], [20, 6, -252]], [75, [18, 23, -188], [17, 7, -252]]];   // ภาพกว้างปิดท้าย (ตัดหลัง Fade ดำ)
+  const CAPS = [[0, 9, 'อาคารใหม่กำลังก่อสร้าง (อาคาร 21)', 'โรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี'], [9, 13, 'ชั้น 1 · โถงทางเดิน', 'ทางเดินหน้าห้องตลอดแนวอาคาร'],
+    [13, 19.5, 'ชั้น 1 · ห้องกิจการนักเรียน', ''], [19.5, 28.5, 'ชั้น 1 · โถงทางเดิน', ''], [28.5, 34.5, 'ชั้น 1 · ห้องรับแขก', ''],
+    [34.5, 41, 'ชั้น 1 · ห้องเตรียมอาหารว่าง', ''], [41, 49.5, 'ชั้น 1 · โซนเวทีห้องประชุม', 'เวที โพเดียม จอฉาย ม่านแดง'],
+    [49.5, 58.5, 'อัฒจันทร์ Slope เชื่อมชั้น 1–2', 'ทางเดินขั้นบันได 3 ช่อง · ที่นั่ง 264 ที่'], [58.5, 64, 'ชั้น 2 · มุมสูงห้องประชุม', 'ระเบียงชั้น 2 เหนืออัฒจันทร์'],
+    [64, 70, 'ชั้น 2 · ห้องสภาสถาบัน', ''], [70.5, 75, 'อาคารใหม่กำลังก่อสร้าง (อาคาร 21)', 'ชั้น 1–2']];
+  TOUR.dur = 75;
+  const mk = (arr, i) => new THREE.CatmullRomCurve3(arr.map(k => new THREE.Vector3(...k[i])), false, 'centripetal');
+  const cA = [mk(K, 1), mk(K, 2)], cB = [mk(K2, 1), mk(K2, 2)];
+  const uAt = (arr, t) => {   // เวลา -> พารามิเตอร์ของเส้นโค้ง (คีย์เฟรม i อยู่ที่ i/(n-1)) + Ease in/out ต้น-ท้ายเส้น
+    const n = arr.length; if (t <= arr[0][0]) return 0; if (t >= arr[n - 1][0]) return 1;
+    let i = 0; while (t > arr[i + 1][0]) i++;
+    let s = (t - arr[i][0]) / (arr[i + 1][0] - arr[i][0]);
+    if (i === 0) s = s * s * (3 - 2 * s) * 0.5 + s * 0.5; if (i === n - 2) s = 1 - (1 - s) * (1 - s) * 0.5 - (1 - s) * 0.5 + 0 * s;
+    return (i + s) / (n - 1);
+  };
+  const _tp = new THREE.Vector3(), _tl = new THREE.Vector3();
+  TOUR.apply = () => {
+    const t = TOUR.t, useB = t >= K2[0][0], arr = useB ? K2 : K, c = useB ? cB : cA, u = uAt(arr, t);
+    c[0].getPoint(u, _tp); c[1].getPoint(u, _tl);
+    camera.position.copy(_tp); camera.up.set(0, 1, 0); camera.lookAt(_tl); camera.updateMatrixWorld();
+    const cap = CAPS.find(c2 => t >= c2[0] && t < c2[1]);
+    const fade = Math.max(t < 1 ? 1 - t : 0, t > 68.8 && t < 70.5 ? Math.min(1, (t - 68.8) / 1.0) : 0, t >= 70.5 && t < 71.5 ? 1 - (t - 70.5) : 0, t > 73.3 ? Math.min(1, (t - 73.3) / 1.5) : 0);
+    TOUR.cap = cap ? { title: cap[2], sub: cap[3], a: Math.min(1, (t - cap[0]) / 0.6, (cap[1] - t) / 0.6) } : null; TOUR.fade = fade;
+    if (TOUR.capEl) {
+      TOUR.capEl.style.opacity = TOUR.cap ? TOUR.cap.a : 0;
+      if (TOUR.cap && TOUR.capEl.dataset.k !== TOUR.cap.title + TOUR.cap.sub) { TOUR.capEl.dataset.k = TOUR.cap.title + TOUR.cap.sub; TOUR.capEl.innerHTML = '<b>' + TOUR.cap.title + '</b>' + (TOUR.cap.sub ? '<span>' + TOUR.cap.sub + '</span>' : ''); }
+      TOUR.fadeEl.style.opacity = fade;
+    }
+  };
+  TOUR.begin = () => {
+    if (TOUR.started) return; TOUR.started = true;
+    if (walking && typeof enterFly === 'function') { try { enterFly(); } catch (e) {} }
+    controls.enabled = false; mascot.visible = false; camera.fov = 60; camera.near = 0.05; camera.updateProjectionMatrix();
+    for (const el of document.body.children) if (el !== canvas && el.tagName !== 'SCRIPT') el.style.display = 'none';
+    const st = document.createElement('style');
+    st.textContent = '#tourCap{position:fixed;left:4.2vw;bottom:7vh;z-index:90;color:#fff;font-family:Sarabun,Loma,"Noto Sans Thai",sans-serif;padding:1.1vh 1.6vw 1.3vh 1.4vw;border-left:.35vw solid #d9a441;background:linear-gradient(90deg,rgba(10,18,34,.78),rgba(10,18,34,0));min-width:28vw;transition:none;pointer-events:none}'
+      + '#tourCap b{display:block;font-size:3.2vh;font-weight:700;letter-spacing:.02em}#tourCap span{display:block;font-size:1.9vh;opacity:.85;margin-top:.4vh}'
+      + '#tourFade{position:fixed;inset:0;background:#000;z-index:95;pointer-events:none;opacity:1}';
+    document.head.appendChild(st);
+    TOUR.capEl = document.createElement('div'); TOUR.capEl.id = 'tourCap'; document.body.appendChild(TOUR.capEl);
+    TOUR.fadeEl = document.createElement('div'); TOUR.fadeEl.id = 'tourFade'; document.body.appendChild(TOUR.fadeEl);
+    for (const it of interactiveOpenables) if (it.center && it.center.z < -246 && it.center.z > -263 && it.center.x > -40 && it.center.x < 75 && !it.open) it.toggle(true);   // เปิดประตูอาคาร 21 ทุกบานตลอดทัวร์
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+  };
+  TOUR.forceVis = () => { _cullT = 0; updateInteriorCulling(0); _scT = 0; updateSculptCulling(0); _lightT = 0; updateLightBudget(0); };
+  // เริ่มเล่นเองเมื่อโมเดลโหลดครบ (ดูสดในเบราว์เซอร์) — สคริปต์อัดวิดีโอจะตั้ง manual แล้วเรียก __tourFrame เอง
+  Promise.resolve().then(async () => {
+    while (!model) await new Promise(r => setTimeout(r, 300));
+    await Promise.all(customModelPromises); await new Promise(r => setTimeout(r, 1500));
+    TOUR.begin(); TOUR.ready = true;
+  });
+  // อัดวิดีโอ: เรนเดอร์ 1 เฟรม ณ เวลา t ที่ขนาด w x h แล้วรวมป้าย/Fade ลงภาพเดียว (JPEG)
+  let _cap2d = null;
+  // rs = สัดส่วนความละเอียดภาพ 3 มิติภายใน (เช่น 0.667 = เรนเดอร์ 1280x720 แล้วขยายเป็น 1920x1080 ; ป้ายข้อความวาดที่ความละเอียดเต็มเสมอ)
+  window.__tourFrame = (t, w = 1920, h = 1080, q = 0.92, rs = 1) => {
+    TOUR.manual = true; TOUR.begin();
+    if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }   // อัดวิดีโอ: ปิดเงาเพื่อเรนเดอร์เร็วขึ้น
+    const rw = Math.round(w * rs), rh = Math.round(h * rs);
+    if (renderer.getPixelRatio() !== 1 || canvas.width !== rw || canvas.height !== rh) { renderer.setPixelRatio(1); renderer.setSize(rw, rh, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    TOUR.t = t; TOUR.apply(); FLAG_WIND.uTime.value = t; for (const it of interactiveOpenables) it.update(1);
+    TOUR.forceVis(); renderer.render(scene, camera);
+    if (!_cap2d) { _cap2d = document.createElement('canvas'); }
+    if (_cap2d.width !== w || _cap2d.height !== h) { _cap2d.width = w; _cap2d.height = h; } const x = _cap2d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(canvas, 0, 0, w, h);
+    const c = TOUR.cap;
+    if (c && c.a > 0) {
+      x.save(); x.globalAlpha = c.a; const L = w * 0.042, B = h * 0.93, bh = h * (c.sub ? 0.105 : 0.07), bw = w * 0.42;
+      const gr = x.createLinearGradient(L, 0, L + bw, 0); gr.addColorStop(0, 'rgba(10,18,34,0.80)'); gr.addColorStop(1, 'rgba(10,18,34,0)');
+      x.fillStyle = gr; x.fillRect(L, B - bh, bw, bh); x.fillStyle = '#d9a441'; x.fillRect(L, B - bh, w * 0.0035, bh);
+      x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+      x.font = `700 ${Math.round(h * 0.034)}px Sarabun, Loma, "Noto Sans Thai", sans-serif`; x.fillText(c.title, L + w * 0.016, B - bh + h * 0.052);
+      if (c.sub) { x.globalAlpha = c.a * 0.85; x.font = `400 ${Math.round(h * 0.021)}px Sarabun, Loma, "Noto Sans Thai", sans-serif`; x.fillText(c.sub, L + w * 0.016, B - bh + h * 0.088); }
+      x.restore();
+    }
+    if (TOUR.fade > 0) { x.fillStyle = `rgba(0,0,0,${TOUR.fade})`; x.fillRect(0, 0, w, h); }
+    return _cap2d.toDataURL('image/jpeg', q);
+  };
+}
 // เพดานเฟรมเรต: ข้ามเฟรมเมื่อยังไม่ถึงเวลา (ลดภาระการ์ดจอ/ความร้อนบนมือถือ) และลดเหลือ 20 FPS เมื่อไม่มีการขยับ/อนิเมชันเกิน 3 วินาที
 let _lastFrameAt = 0, _idleT = 0, _lastCam = [1e9, 1e9, 1e9, 9, 9, -1];
 function frame(now) {
   requestAnimationFrame(frame);
+  if (TOUR && TOUR.manual) return;   // โหมดอัดวิดีโอ: เรนเดอร์ทีละเฟรมผ่าน __tourFrame เท่านั้น
   const cap = QP().fps;
   const cp = camera.position, cq = camera.quaternion;
   const moved = Math.abs(cp.x - _lastCam[0]) > 0.005 || Math.abs(cp.y - _lastCam[1]) > 0.005 || Math.abs(cp.z - _lastCam[2]) > 0.005 || Math.abs(cq.x - _lastCam[3]) > 0.0005 || Math.abs(cq.y - _lastCam[4]) > 0.0005 || (walking ? 1 : 0) !== _lastCam[5];
