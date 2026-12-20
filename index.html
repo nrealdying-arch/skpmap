@@ -802,7 +802,8 @@ window.MAP_DATA = {
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"
 } }
 </script>
 
@@ -811,6 +812,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader as GLTFLoaderBase } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+// BVH เร่งการยิง Raycast หาพื้น (groundAt/seam/เพดาน): จากราว 10 ms/ครั้ง เหลือระดับไมโครวินาที — สร้างแบบ lazy เฉพาะพื้นที่ถูกยิงจริง
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
 // ตัวโหลด glTF ที่รองรับไฟล์บีบอัด EXT_meshopt_compression (โมเดลหลักถูกบีบอัดเพื่อลดเวลาโหลดแผนที่)
 class GLTFLoader extends GLTFLoaderBase {
   constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); }
@@ -909,6 +913,8 @@ const QUALITY_PRESETS = [
 ];
 let QUALITY = IS_MOBILE ? 0 : 1, QUALITY_USER = false;
 try { const q = parseInt(localStorage.getItem('skp-quality'), 10); if (q >= 0 && q <= 2) { QUALITY = q; QUALITY_USER = true; } } catch (e) {}
+// เครื่อง RAM ≤ 4 GB หรือ CPU ≤ 4 คอร์ (ไม่ได้เลือกเอง) -> เริ่มที่โหมดลื่นพิเศษ (ไม่มีเงา ความละเอียดต่ำ) กันแท็บเด้ง
+if (!QUALITY_USER && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4))) QUALITY = 0;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE && QUALITY >= 1, powerPreference: IS_MOBILE ? 'default' : 'high-performance' });
 const QP = () => QUALITY_PRESETS[QUALITY];
 const qualityMaxPR = () => Math.min(devicePixelRatio || 1, QP().pr);
@@ -1052,7 +1058,8 @@ function registerObstacle(m, isWall = false) {
   if (!_obsSet.has(m)) { _obsSet.add(m); obstacleMeshes.push(m); }
   if (isWall && !wallMeshes.includes(m)) wallMeshes.push(m);
 }
-const downRay = new THREE.Raycaster();
+const downRay = new THREE.Raycaster(); downRay.firstHitOnly = true;
+const seamRay = new THREE.Raycaster();   // ต้องการผิวหลายชั้นใต้จุดเดียว (ไม่ใช้ firstHitOnly)
 const wallRay = new THREE.Raycaster();
 
 // ---------- Spatial Hash Grid สำหรับระบบชนแบบ Multi-Height Capsule (OBB + Vertical Triangles) ----------
@@ -1118,6 +1125,7 @@ function inDoorZone(zones, x0, x1, z0, z1, y0, y1) {
 let B2_DOOR_ZONES = [];
 
 function buildObstacleIndex() {
+  _walkBoxN = -1;   // ให้คำนวณกล่องขอบเขตพื้นเดินได้ใหม่ (Broad-phase ของ groundAt)
   OBS_OBBS.length = 0;
   OBS_TRIS.length = 0;
   OBS_GRID.clear();
@@ -6696,7 +6704,7 @@ function computeRoute(dest) {
   return { pts: clean, path, len: path.getLength(), walkLen, name, dest, floor: dest.room ? dest.room.f : 1 };
 }
 
-const routeFx = new THREE.Group(); scene.add(routeFx);
+const routeFx = new THREE.Group(); routeFx.name = 'RouteFx'; scene.add(routeFx);
 function drawRoute() {
   const _oldM = new Set(); for (const c of [...routeFx.children]) { routeFx.remove(c); c.geometry?.dispose(); if (c.material) _oldM.add(c.material); }
   for (const m of _oldM) m.dispose();
@@ -6839,9 +6847,46 @@ const SEAM_RING_PROBES = [
   [0.48, 0], [-0.48, 0], [0, 0.48], [0, -0.48],
   [0.36, 0.36], [-0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]
 ];
+// ---------- Broad-phase ของการยิง Raycast หาพื้น: กรองเฉพาะพื้น/บันไดที่กล่องขอบเขต (XZ) ครอบตำแหน่งผู้เล่น ----------
+// พื้นที่ขยับได้ (ลิฟต์/ห้องโดยสาร) เป็นผู้สมัครเสมอ ; คำนวณกล่องใหม่เมื่อ rebuildColliders หรือจำนวนพื้นเปลี่ยน (ไม่สร้างอ็อบเจกต์ในลูป)
+let _walkBoxN = -1; const _walkBox = [], _walkDyn = [], _walkCand = [], _wbTmp = new THREE.Box3();
+const WALK_DYN_RE = /Lift|Elev|Cab|Cabin/i;
+function ensureBVH(g) {   // สร้าง/สร้างใหม่ BVH เมื่อ geometry ถูกแก้ (ตัดสามเหลี่ยม/ย้ายจุดยอด) — เทียบ version ของ index/position
+  if (!g || !g.attributes.position) return;
+  // three-mesh-bvh คำนวณผิดกับจุดยอดแบบบีบอัด (interleaved/normalized จาก meshopt) -> แปลงเฉพาะ position ของพื้นเดินได้เป็น Float32 ครั้งเดียว (พิกัดเท่าเดิม)
+  const p0 = g.attributes.position;
+  if (p0.isInterleavedBufferAttribute || p0.normalized || !(p0.array instanceof Float32Array)) {
+    const f = new Float32Array(p0.count * 3); for (let i = 0; i < p0.count; i++) { f[i * 3] = p0.getX(i); f[i * 3 + 1] = p0.getY(i); f[i * 3 + 2] = p0.getZ(i); }
+    g.setAttribute('position', new THREE.BufferAttribute(f, 3)); if (g.boundsTree) { g.disposeBoundsTree(); } g.userData._bvhV = undefined;
+  }
+  const pa = g.attributes.position, ver = () => (g.index ? g.index.version : -1) * 100000 + (pa.isInterleavedBufferAttribute ? pa.data.version : pa.version) * 10 + (pa.isInterleavedBufferAttribute ? 1 : 0);   // จุดยอดแบบ interleaved (meshopt) ใช้ version ของ buffer
+  if (g.userData._bvhV === ver()) return;
+  // ไฟล์ meshopt ใช้ index ร่วมกันหลาย Mesh: ห้ามให้ BVH จัดเรียง index เดิม (indirect) + แยกสำเนา index ของชิ้นนี้ไว้ก่อน
+  if (g.index && !g.userData.ownIndex) { g.setIndex(g.index.clone()); g.userData.ownIndex = true; }
+  try { if (g.boundsTree) g.disposeBoundsTree(); g.computeBoundsTree({ maxLeafTris: 8, indirect: true }); } catch (e) { g.boundsTree = null; }
+  g.userData._bvhV = ver();   // อ่านหลังสร้าง: การสร้าง BVH จัดเรียง/สร้าง index ใหม่ทำให้ version เปลี่ยน
+}
+function walkCandidates(x, z, r) {
+  const list = walkableMeshes;
+  if (_walkBoxN !== list.length) {
+    _walkBoxN = list.length; _walkBox.length = 0; _walkDyn.length = 0;
+    for (const m of list) {
+      let dyn = !!m.isInstancedMesh; for (let a = m; a && !dyn; a = a.parent) if (a.name && WALK_DYN_RE.test(a.name)) { dyn = true; break; }
+      let bx = null;
+      if (!dyn) { try { m.updateWorldMatrix(true, false); _wbTmp.setFromObject(m, false); if (!_wbTmp.isEmpty() && isFinite(_wbTmp.min.x)) bx = [_wbTmp.min.x, _wbTmp.min.z, _wbTmp.max.x, _wbTmp.max.z]; } catch (e) {} }
+      _walkDyn.push(dyn || !bx); _walkBox.push(bx || [0, 0, 0, 0]);
+    }
+  }
+  _walkCand.length = 0;
+  for (let i = 0; i < list.length; i++) {
+    const b = _walkBox[i];
+    if (_walkDyn[i] || (x + r >= b[0] && x - r <= b[2] && z + r >= b[1] && z - r <= b[3])) { ensureBVH(list[i].geometry); _walkCand.push(list[i]); }
+  }
+  return _walkCand;
+}
 function groundAt(x, z, fromY = 80, multiSample = true) {
   if (!model) return 0;
-  const targets = walkableMeshes.length ? walkableMeshes : [model];
+  const targets = walkableMeshes.length ? walkCandidates(x, z, 0.6) : [model];
   const startY = Math.max(fromY, 1.25);
   downRay.far = startY + 40;
   let bestY = -Infinity;
@@ -6861,13 +6906,13 @@ function groundAt(x, z, fromY = 80, multiSample = true) {
 }
 function seamGroundNear(x, z, refFootY) {
   if (!model) return -Infinity;
-  const targets = walkableMeshes.length ? walkableMeshes : [model];
+  const targets = walkableMeshes.length ? walkCandidates(x, z, 0.8) : [model];
   const startY = refFootY + 1.25;
-  downRay.far = 3.2;
+  seamRay.far = 3.2;
   let bestY = -Infinity;
   for (let i = 0; i < SEAM_RING_PROBES.length; i++) {
-    downRay.set(_rayOrigin.set(x + SEAM_RING_PROBES[i][0], startY, z + SEAM_RING_PROBES[i][1]), _rayDown);
-    const hits = downRay.intersectObjects(targets, false);
+    seamRay.set(_rayOrigin.set(x + SEAM_RING_PROBES[i][0], startY, z + SEAM_RING_PROBES[i][1]), _rayDown);
+    const hits = seamRay.intersectObjects(targets, false);
     for (const h of hits) {
       if (h.point.y <= startY + 0.05 && Math.abs(h.point.y - refFootY) <= 0.90) {
         if (h.point.y > bestY) bestY = h.point.y;
@@ -6875,7 +6920,7 @@ function seamGroundNear(x, z, refFootY) {
       }
     }
   }
-  downRay.far = Infinity;
+  seamRay.far = Infinity;
   return bestY;
 }
 
@@ -7984,6 +8029,27 @@ if (TOUR) {
     return _cap2d.toDataURL('image/jpeg', q);
   };
 }
+// ---------- ปิดการคำนวณเมทริกซ์ทุกเฟรมของ Mesh ที่ไม่ขยับ (matrixAutoUpdate=false) หลังโหลดโมเดลครบ ----------
+// ไม่แตะ: ประตู/บานเลื่อน/ลิฟต์/ห้องโดยสาร/ตัวละคร/ช่องพัสดุ (ชิ้นที่โค้ดขยับตำแหน่งเอง) — กลุ่มแม่ (Pivot/Group) ยังขยับได้ตามปกติ
+const FREEZE_SKIP_RE = /^DOOR_|Door|Pivot|Lift|Elev|Cab|Leaf|Slide|Parcel|Mascot|Route|Tour/i;
+function freezeStaticMatrices() {
+  const skip = new Set();
+  for (const o of [...parcelSlide.left, ...parcelSlide.right]) o && o.traverse(c => skip.add(c));
+  for (const E of [b1Elev, b2Elev]) for (const fl of (E.floors || [])) for (const o of [fl.leftLeaf, fl.rightLeaf, fl.callLamp]) if (o && o.traverse) o.traverse(c => skip.add(c));
+  let n = 0;
+  const walk = (o, blocked) => {
+    const b = blocked || (o.name && FREEZE_SKIP_RE.test(o.name)) || o === mascot || o === camera;
+    if (o.isMesh && !b && !skip.has(o) && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; n++; }
+    for (const c of o.children) walk(c, b);
+  };
+  walk(scene, false);
+  return n;
+}
+Promise.resolve().then(async () => {
+  while (!model) await new Promise(r => setTimeout(r, 500));
+  await Promise.all(customModelPromises); await new Promise(r => setTimeout(r, 4000));
+  try { const n = freezeStaticMatrices(); console.info('[perf] frozen static meshes:', n); } catch (e) { console.warn('freezeStaticMatrices', e); }
+});
 // เพดานเฟรมเรต: ข้ามเฟรมเมื่อยังไม่ถึงเวลา (ลดภาระการ์ดจอ/ความร้อนบนมือถือ) และลดเหลือ 20 FPS เมื่อไม่มีการขยับ/อนิเมชันเกิน 3 วินาที
 let _lastFrameAt = 0, _idleT = 0, _lastCam = [1e9, 1e9, 1e9, 9, 9, -1];
 function frame(now) {
