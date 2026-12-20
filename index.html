@@ -7470,15 +7470,20 @@ function updateLiteMaterials(dt) {
 // ซ่อนโมเดลปั้นภายในอาคาร (ห้องสมุด ห้องประชุม ห้องวิชาการ ฯลฯ) เมื่ออยู่ไกล
 let _scT = 0; const _scParts = new Map();
 const SCULPT_INTERIOR_RE = /Interior|Muankularb|Com4|Chokularb|TechCenter|AdminWall|ElevatorCorridor|Janitor|DomeCorridor|RearDoor|LibraryEntrance|PRLobby|Cabin|WomenWC|F1Restroom|CanteenStalls|NB21Inside/i;
+let _scScanT = 0;
 function updateSculptCulling(dt) {
+  _scScanT -= dt;
   _scT -= dt; if (_scT > 0) return; _scT = 0.3;
-  if (_scParts.size === 0 || (_scT2 = (_scT2 || 0) + 1) % 10 === 0) {
-    scene.traverse(o => { if (o.isGroup && o.name && /_SculptedGLB$|SculptedGLB/.test(o.name) && SCULPT_INTERIOR_RE.test(o.name) && !_scParts.has(o)) { const v = o.visible; o.visible = true; const b = new THREE.Box3().setFromObject(o); o.visible = v; if (!b.isEmpty()) _scParts.set(o, b); } });
+  if (_scScanT <= 0) {   // สแกนหากลุ่มโมเดลภายในที่โหลดเสร็จใหม่ (ทุก 2 วินาที) — แก้บั๊กเดิมที่สแกนครั้งเดียวแล้วไม่สแกนกลุ่มที่โหลดทีหลัง
+    _scScanT = 2;
+    scene.traverse(o => {
+      if (o.isMesh || !o.name || _scParts.has(o) || !((/SculptedGLB/.test(o.name) && SCULPT_INTERIOR_RE.test(o.name)) || o.name === 'Building1ElevatorSystem')) return;
+      try { const v = o.visible; o.visible = true; const b = new THREE.Box3().setFromObject(o); o.visible = v; if (!b.isEmpty()) _scParts.set(o, b); } catch (e) {}
+    });
   }
   const lim = (walking ? QP().cullWalk : QP().cullNear) + 15;
   for (const [o, b] of _scParts) o.visible = b.distanceToPoint(camera.position) < lim;
 }
-let _scT2 = 0;
 // ตัววัด FPS มุมจอ (แตะเพื่อซ่อน/แสดง) + ลดคุณภาพอัตโนมัติเมื่อ FPS ต่ำต่อเนื่อง
 let _fpsEl = null, _fpsN = 0, _fpsT = performance.now(), _lowFps = 0;
 function updateFpsMeter() {
