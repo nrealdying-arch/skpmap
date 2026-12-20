@@ -1623,7 +1623,8 @@ async function loadRobloxModels() {
         hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
         hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
         cut: [{ re: /^DOOR_interiors_b1_m113$|^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
-        lights: [[11.85, 3.7, 91.0, 1.0, 2.2, 7.0], [11.85, 3.7, 99.0, 1.0, 2.2, 7.0]] });
+        lights: [[11.85, 3.7, 91.0, 1.0, 2.2, 7.0], [11.85, 3.7, 99.0, 1.0, 2.2, 7.0]],
+        onLoad: fitDomeCorridor });
       loadSculptedGLB('model/library_interior.glb?v=1mo', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
         hideBox: [{ re: /^(FURN|WALL|DOOR)_interiors_b1_/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
                   { re: /^FURN_structure_i438$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 5.2, z0: -24.5, z1: -14.3 }],   // รั้วระแนงเทาเข้มเดิมในห้องสมุด
@@ -3896,6 +3897,58 @@ function buildB1JanitorCloset() {
 
 // ---------- ตัวโหลดโมเดลปั้นเสริมแบบทั่วไป (พิกัดโลก) : WALK_/WALL_/FURN_/DOOR_/DECO_ + วัสดุกระจก/สติกเกอร์/ป้าย ----------
 const sculptedGroups = {};
+// ---------- ปรับทางเดินเชื่อมอาคารเฉลิมพระเกียรติ -> โดมอเนกประสงค์ (b1_dome_corridor.glb) ----------
+// 1) ยืดผนังกระจก/เสากรอบ/ช่องแสงเหนือประตู (z=103.5) จากยอด 4.10 ขึ้นชนคานเพดาน 6.16 + คิ้วบน + แผงปิดฝ้าด้านใน
+// 2) จัดตำแหน่งให้สมดุลซ้าย-ขวา (แกนกลางโถง x=11.86): โพเดียม/เก้าอี้ไม่จมเสาข้างประตู ลำโพงติดเสาทั้ง 2 ฝั่ง
+// 3) ขั้นบันได 3 ขั้นด้านนอก (พื้นนอก 0.137 -> พื้นโถง 0.93) ให้เดินขึ้นลงผ่านประตูไปโดมได้ต่อเนื่อง
+const DOME_COR = { axis: 11.86, glassTop: 4.10, ceilTop: 6.16, xL: 8.92, xR: 14.80, z: 103.5, floorIn: 0.93, floorOut: 0.137 };
+function fitDomeCorridor(g) {
+  const C = DOME_COR, lift = C.ceilTop - C.glassTop;
+  g.updateMatrixWorld(true);
+  const byName = (n) => { let r = null; g.traverse(o => { if (!r && o.isMesh && (o.name === n || o.parent?.name === n)) r = o; }); return r; };
+  // ยืดจุดยอดที่อยู่แนวบนสุดของกรอบกระจก (แปลงเป็น Float32 ก่อน เพราะไฟล์ใช้ quantization จำกัดช่วงค่า)
+  const inv = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const n of ['WALL_DOM_PartitionMullion', 'DECO_DOM_TransomBar', 'DECO_DOM_TransomGlass']) {
+    const o = byName(n); if (!o) continue;
+    const src = o.geometry.attributes.position, arr = new Float32Array(src.count * 3);
+    inv.copy(o.matrixWorld).invert();
+    for (let i = 0; i < src.count; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld);
+      if (v.y > C.glassTop - 0.1) v.y += lift;
+      v.applyMatrix4(inv); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z;
+    }
+    o.geometry = o.geometry.clone(); o.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+  }
+  const matOf = (n, fb) => { const o = byName(n); return o ? [].concat(o.material)[0] : new THREE.MeshStandardMaterial({ color: fb }); };
+  const add = (name, w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.name = name; m.position.set(x, y, z);
+    m.receiveShadow = !IS_MOBILE; g.add(m); return m;
+  };
+  const alu = matOf('WALL_DOM_PartitionRail', 0x0f1114), ceil = matOf('DECO_DOM_Ceiling', 0xf2f2ee);
+  add('DECO_DOM_HeadRail', C.xR - C.xL, 0.06, 0.08, C.axis, C.ceilTop - 0.03, C.z, alu);   // คิ้วอะลูมิเนียมบนสุดชนคาน
+  add('DECO_DOM_UpperBulkhead', 15.92 - 7.80, lift, 0.04, C.axis, C.glassTop + lift / 2, C.z - 0.09, ceil);   // แผงปิดเหนือฝ้า (มองผ่านกระจกบนไม่เห็นโครงหลังคา)
+  // สมดุลซ้าย-ขวา: เก้าอี้ (เดิมจมเสาซ้าย) <-> โพเดียม (เดิมจมเสาขวา 15 ซม.) ห่างหน้าเสา 8 ซม. เท่ากัน
+  const shift = (n, dx) => { const o = byName(n); if (o) o.position.x += dx; return o; };
+  shift('FURN_DOM_Podium', 14.345 - 14.575);
+  shift('FURN_DOM_StackChair', 9.225 - 8.225); shift('DECO_DOM_ChairLeg', 9.225 - 8.225);
+  // ลำโพง: ย้ายจากในเสาขวามาติดหน้าเสา + เพิ่มตัวสะท้อนฝั่งซ้าย
+  for (const n of ['DECO_DOM_Speaker', 'DECO_DOM_SpeakerBracket']) {
+    const o = shift(n, -1.09); if (!o) continue;
+    const c = o.clone(); c.name = n + '_L'; c.position.x = 2 * C.axis - o.position.x; c.scale.x *= -1; g.add(c);
+  }
+  // ขั้นบันไดด้านนอกประตู (ลูกตั้ง 0.264 ม. < ขีดก้าวขึ้น 0.65 ม.) กว้างเท่าช่องเปิด
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xc9c7c2, roughness: 0.9 });
+  const rise = (C.floorIn - C.floorOut) / 3;
+  for (let k = 0; k < 3; k++) {
+    const top = C.floorIn - k * rise, h = top - C.floorOut + 0.02, z0 = 103.91 + k * 0.30;
+    const s = add('WALK_FLOOR_DOM_Step' + k, C.xR - C.xL + 0.3, h, 0.30, C.axis, top - h / 2, z0 + 0.15, stepMat);
+    s.castShadow = false; registerWalkable(s);
+  }
+  g.updateMatrixWorld(true);
+  rebuildColliders(true);
+}
+
 function loadSculptedGLB(url, groupName, opts = {}) {
   if (sculptedGroups[groupName]) return sculptedGroups[groupName];
   const grp = new THREE.Group(); grp.name = groupName; scene.add(grp); sculptedGroups[groupName] = grp;
