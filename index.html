@@ -626,8 +626,8 @@ window.MAP_DATA = {
     // ===== อาคาร 1: ชั้น 1 =====
     { b: 1, f: 1, n: "ห้องสมุด", x: -64, z: -19.2, cx: -50, cz: -19.2, look: "W", w: 26, d: 38,
       plan: "งานวิทยบริการและห้องสมุด", equip: "ชั้นหนังสือ โต๊ะอ่านหนังสือ คอมพิวเตอร์สืบค้น เครื่องปรับอากาศ" },
-    { b: 1, f: 1, n: "ฝ่ายบุคคล", x: -62, z: 18, cx: -50, cz: 18, look: "W", w: 16, d: 18,
-      plan: "ฝ่ายบริหารงานบุคคล", equip: "โต๊ะทำงานเจ้าหน้าที่ ตู้เอกสาร เครื่องปรับอากาศ" },
+    { b: 1, f: 1, n: "กลุ่มบริหารงานบุคคล", x: -66.2, z: 26.0, cx: -48, cz: 22.7, look: "W", w: 22.7, d: 19.9,
+      plan: "กลุ่มบริหารงานบุคคล (ระหว่างห้องสมุดกับห้องประชาสัมพันธ์) — ประตูกระจกบานคู่ แตะ/คลิกหรือกด F เพื่อเปิด-ปิด", equip: "โต๊ะประชุมไม้ปลายโค้งพร้อมเก้าอี้ส้ม ตู้ไม้บานกระจกและประกาศสีเหลือง ตู้เตี้ยบานเลื่อนกระจก (แฟ้มสันดำป้ายเขียว) ตู้ลิ้นชักเหล็ก โต๊ะทำงานเทาเข้ม 6 ชุดพร้อมคอมพิวเตอร์ ตู้ขาวบานกระจก พื้นไม้เข้ม/ไม้อ่อน แถบไม้ผนัง หลอดฟลูออเรสเซนต์ ดาวน์ไลท์ เครื่องปรับอากาศ" },
     { b: 1, f: 1, n: "ประชาสัมพันธ์", x: -63.8, z: 67.9, cx: -65.1, cz: 82.8, look: "N", w: 18.4, d: 17.1,
       plan: "งานประชาสัมพันธ์และโถงต้อนรับ (ด้านขวาของห้องน้ำชั้น 1 อาคารเฉลิมพระเกียรติ)", equip: "พื้นลายไม้ ผนังมู่ลี่และแอร์ เคาน์เตอร์เสียงตามสายไมค์ก้านยาว-ตู้แร็ค เครื่องพิมพ์และถาดเอกสารเขียวมิ้นต์ โต๊ะทำงานพร้อมตู้เย็น-ไมโครเวฟ ตู้เอกสารสีน้ำเงินและเขียว-ขาว โต๊ะกลางผ้าลายดอก และชั้นวางของ 4 ชั้น • ส่วนห้องด้านหลังที่รวมพื้นที่: โต๊ะทำงาน 2 กลุ่ม (8 ที่นั่ง) โต๊ะประชุม 8 ที่นั่ง ทีวีจอใหญ่ ตู้เอกสารไม้/ตู้เหล็ก เครื่องถ่ายเอกสาร บอร์ดข่าว" },
     { b: 1, f: 1, n: "ห้องช่อกุหลาบ", x: -31.7, z: 94.8, cx: -34.7, cz: 86.2, look: "S", w: 18.6, d: 13.0,
@@ -1354,6 +1354,8 @@ function raycastObstacles(ox, oy, oz, dx, dz, maxDist) {
     const eh2 = raycastB2ElevDoors(ox, oy, oz, dx, dz, bestT);
     if (eh2 && eh2.dist < bestT) { bestT = eh2.dist; bestNx = eh2.nx; bestNz = eh2.nz; }
   }
+  const oh = raycastOpenableBlocks(ox, oy, oz, dx, dz, bestT);   // ประตูบานเปิด-ปิดที่ยังปิดอยู่
+  if (oh && oh.dist < bestT) { bestT = oh.dist; bestNx = oh.nx; bestNz = oh.nz; }
   if (bestT < maxDist) {
     _hitOut.dist = bestT; _hitOut.nx = bestNx; _hitOut.nz = bestNz;
     return _hitOut;
@@ -1538,6 +1540,14 @@ async function loadRobloxModels() {
                   { re: /^WALL_interiors_b1_i26$/, x0: -88.1, x1: -81.9, y0: 9.7, y1: 11.1, z0: 73.7, z1: 82.1 }],
         cut: [{ re: /^FURN_exterior_m0$/, x0: -85.7, x1: -81.5, y0: 9.6, y1: 10.3, z0: 78.85, z1: 79.0 }],
         lights: [[-85.0, 11.6, 77.9, 0.9, 2.0, 9.0], [-92.0, 11.6, 77.9, 0.8, 1.8, 8.0]] });
+      // ห้องกลุ่มบริหารงานบุคคล ชั้น 1 (ระหว่างห้องสมุด-ห้องประชาสัมพันธ์ X -77.5..-54.8, Z 16.1..36.0): หน้าต่างกระจกใส + ป้าย, ประตูกระจกบานคู่เปิด-ปิดได้, ภายในตามรูปถ่าย
+      loadSculptedGLB('model/hr_office.glb?v=3mo', 'B1HROffice', {
+        hideBox: [{ re: /^WALL_structure_i20$/, x0: -55.0, x1: -54.6, y0: 3.5, y1: 4.4, z0: 34.4, z1: 35.1 },
+                  { re: /^WALL_structure_i17$/, x0: -54.6, x1: -54.3, y0: 2.6, y1: 3.3, z0: 41.3, z1: 41.9 },
+                  { re: /^FURN_structure_i345$/, x0: -54.7, x1: -54.3, y0: 1.3, y1: 1.8, z0: 41.3, z1: 41.9 }],
+        cut: [{ re: /^DOOR_structure_m(23|30|7)$/, x0: -54.75, x1: -54.2, y0: 1.1, y1: 3.85, z0: 21.0, z1: 24.32 }],
+        lights: [[-59.0, 4.3, 20.5, 1.0, 2.2, 9.0], [-59.0, 4.3, 31.0, 1.0, 2.2, 9.0], [-70.0, 4.3, 22.0, 1.0, 2.2, 10.0], [-70.0, 4.3, 31.0, 1.0, 2.2, 10.0]],
+        onLoad: (g) => setupHRDoor(g) });
       loadSculptedGLB('model/new_building21.glb?v=3mo', 'NewBuilding21', {
         hideBox: [
           { re: /^(FURN|WALL|DOOR|WALK_FLOOR)_exterior_i\d+$/, x0: -104.0, x1: -70.5, y0: 0.2, y1: 16.0, z0: -267.0, z1: -234.0 },   // อาคาร Modern House เดิม
@@ -3961,6 +3971,7 @@ function loadSculptedGLB(url, groupName, opts = {}) {
       else if (isFurn) registerObstacle(o, false);
     });
     grp.add(g); grp.updateMatrixWorld(true);
+    if (opts.onLoad) opts.onLoad(g);
     rebuildColliders();
     res();
   }, undefined, (err) => { console.error('โหลด ' + url + ' ไม่สำเร็จ:', err); res(); })));
@@ -3983,7 +3994,7 @@ scene.add(b1CorridorGroup);
 const interactiveOpenables = [];
 const parcelSlide = {
   left: [], right: [], interact: [],
-  open: false, t: 0, target: 0, travel: 0.96, moving: false,
+  open: false, t: 0, target: 0, travel: 0.96, moving: false, center: new THREE.Vector3(-61.9, 2.4, 96.5),
   toggle() {
     this.open = !this.open;
     this.target = this.open ? 1 : 0;
@@ -4008,6 +4019,62 @@ const parcelSlide = {
 interactiveOpenables.push(parcelSlide);
 function updateInteractiveOpenables(dt) { for (const item of interactiveOpenables) item.update(dt); }
 function hasActiveOpenable() { for (const item of interactiveOpenables) if (item.moving) return true; return false; }
+// ประตูกระจกบานคู่ ห้องกลุ่มบริหารงานบุคคล ชั้น 1 (ผนังหน้าอาคาร X≈-54.5, Z 21.08..24.27): หมุนรอบบานพับเปิดเข้าห้อง
+// ปิด = กันชนด้วยกล่องไดนามิก (ไม่ต้อง rebuildColliders) / เปิดเกิน 70% = เดินผ่านได้
+function setupHRDoor(g) {
+  const leaves = [['S', 21.18, -Math.PI / 2], ['N', 24.17, Math.PI / 2]];
+  const item = { label: 'ประตูห้องกลุ่มบริหารงานบุคคล', parts: [], interact: [], open: false, t: 0, target: 0, moving: false,
+    center: new THREE.Vector3(-54.5, 2.6, 22.7),
+    block: [{ x0: -54.62, x1: -54.38, y0: 1.0, y1: 4.7, z0: 21.08, z1: 24.27 }],
+    toggle() { this.open = !this.open; this.target = this.open ? 1 : 0; this.moving = true; toast(this.open ? 'เปิดประตูห้องกลุ่มบริหารงานบุคคลแล้ว' : 'ปิดประตูห้องกลุ่มบริหารงานบุคคลแล้ว', 1600); },
+    update(dt) {
+      if (!this.moving) return;
+      this.t = this.target > this.t ? Math.min(this.target, this.t + dt * 1.4) : Math.max(this.target, this.t - dt * 1.4);
+      const e = this.t * this.t * (3 - 2 * this.t);
+      for (const p of this.parts) { p.pivot.rotation.y = p.ang * e; p.pivot.updateMatrixWorld(true); }
+      if (this.t === this.target) this.moving = false;
+    } };
+  for (const [sid, hz, ang] of leaves) {
+    const pivot = new THREE.Group(); pivot.name = 'HRDoorPivot' + sid; pivot.position.set(-54.5, 0, hz); g.add(pivot); g.updateMatrixWorld(true);
+    const nodes = []; g.traverse(o => { if (o !== pivot && o.name && o.name.startsWith('DOOR_HR_Leaf' + sid + '_') && !nodes.some(n => n === o.parent)) nodes.push(o); });
+    for (const n of nodes) { pivot.attach(n); n.traverse(m => { if (m.isMesh) item.interact.push(m); }); }
+    item.parts.push({ pivot, ang });
+  }
+  interactiveOpenables.push(item);
+}
+// กันชนไดนามิกของประตู/บานที่ปิดอยู่ (เรียกจาก raycastObstacles) — กล่อง AABB เล็ก ไม่สร้างวัตถุใหม่ระหว่างตรวจ
+const _openHit = { dist: 0, nx: 0, nz: 0 };
+function raycastOpenableBlocks(ox, oy, oz, dx, dz, maxDist) {
+  let bestT = maxDist, bnx = 0, bnz = 0, any = false;
+  for (let i = 0; i < interactiveOpenables.length; i++) {
+    const it = interactiveOpenables[i];
+    if (!it.block || it.t >= 0.7) continue;
+    for (const b of it.block) {
+      if (oy < b.y0 || oy > b.y1) continue;
+      let tMin = -Infinity, tMax = bestT, axis = 0, sign = 0;
+      if (Math.abs(dx) < 1e-7) { if (ox < b.x0 || ox > b.x1) continue; }
+      else { let t1 = (b.x0 - ox) / dx, t2 = (b.x1 - ox) / dx, sg = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; sg = 1; } if (t1 > tMin) { tMin = t1; axis = 1; sign = sg; } if (t2 < tMax) tMax = t2; if (tMin > tMax) continue; }
+      if (Math.abs(dz) < 1e-7) { if (oz < b.z0 || oz > b.z1) continue; }
+      else { let t1 = (b.z0 - oz) / dz, t2 = (b.z1 - oz) / dz, sg = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; sg = 1; } if (t1 > tMin) { tMin = t1; axis = 2; sign = sg; } if (t2 < tMax) tMax = t2; if (tMin > tMax) continue; }
+      if (tMax < 0 || tMin > bestT) continue;
+      const th = Math.max(0, tMin);
+      if (th < bestT) { bestT = th; bnx = axis === 1 ? sign : 0; bnz = axis === 2 ? sign : 0; any = true; }
+    }
+  }
+  if (!any) return null;
+  _openHit.dist = bestT; _openHit.nx = bnx; _openHit.nz = bnz; return _openHit;
+}
+// กด F (หรือ E เมื่อไม่ได้ใช้ลิฟต์) เปิด-ปิดประตู/บานเลื่อนที่อยู่ใกล้ที่สุดในระยะ 3.5 ม.
+function toggleNearestOpenable() {
+  const p = camera.position; let best = null, bd = 3.5;
+  for (const it of interactiveOpenables) {
+    if (!it.center || Math.abs(it.center.y - p.y) > 3.2) continue;
+    const d = Math.hypot(it.center.x - p.x, it.center.z - p.z);
+    if (d < bd) { bd = d; best = it; }
+  }
+  if (best) { best.toggle(); return true; }
+  return false;
+}
 const B1_CORRIDOR_HIDE = { WALL_interiors_b1_i440: [37], WALL_structure_i440: [19, 21, 22], DOOR_structure_i17: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19], DOOR_structure_i494: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] };
 function buildB1ElevatorCorridor() {
   if (b1CorridorGroup.children.length) return;
@@ -5607,7 +5674,7 @@ $('rotateGo').addEventListener('click', () => { enterFullscreen(); dismissRotate
 (_portraitMQ.addEventListener ? _portraitMQ.addEventListener('change', updateRotateTip) : _portraitMQ.addListener(updateRotateTip));
 addEventListener('orientationchange', () => setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); updateRotateTip(); }, 250));
 { let _rt = 0; const _rtI = setInterval(() => { updateRotateTip(); if (++_rt > 40) clearInterval(_rtI); }, 1500); }
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, get openables() { return interactiveOpenables; }, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -6736,6 +6803,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Space' && walking && !flyMode) { e.preventDefault(); triggerJump(); }
   if (e.code === 'KeyE' && isElevWalkMode() && activeElevUI) { e.preventDefault(); activeElevUI.callOrToggle(); }
+  else if ((e.code === 'KeyF' || e.code === 'KeyE') && walking && toggleNearestOpenable()) e.preventDefault();
   if (e.key === 'Escape' && walking) exitWalk();
 });
 addEventListener('keyup', e => {
