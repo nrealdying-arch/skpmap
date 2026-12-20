@@ -1531,6 +1531,13 @@ async function loadRobloxModels() {
                   { re: /^FURN_interiors_b1_/, x0: -69.7, x1: -59.8, y0: 1.15, y1: 3.0, z0: 59.35, z1: 66.0 }],
         cut: [{ re: /^FURN_interiors_b1_/, x0: -69.7, x1: -59.8, y0: 1.15, y1: 3.0, z0: 59.35, z1: 66.0 }],
         lights: [[-68.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-59.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-63.5, 4.3, 61.0, 0.9, 2.2, 8.0]] });
+      // ห้องน้ำหญิง ชั้น 2 (X -98.7..-81.8, Z 73.8..82.0): เอาผนังฟ้า + ตัวอักษร SKP TEC ที่ล้ำเข้ามากลางห้องออก (ส่วนโซน Technology Center X > -81.8 สร้างคืนในไฟล์) + กระจกเงาเหนืออ่าง
+      loadSculptedGLB('model/b1_f2_wc_women.glb?v=1mo', 'B1F2WomenWC', {
+        hideBox: [{ re: /^WALL_structure_i507$/, x0: -72.5, x1: -71.7, y0: 10.2, y1: 10.9, z0: 78.7, z1: 79.0 },
+                  { re: /^WALL_structure_i507$/, x0: -75.3, x1: -74.6, y0: 10.2, y1: 10.9, z0: 74.3, z1: 74.9 },
+                  { re: /^WALL_interiors_b1_i26$/, x0: -88.1, x1: -81.9, y0: 9.7, y1: 11.1, z0: 73.7, z1: 82.1 }],
+        cut: [{ re: /^FURN_exterior_m0$/, x0: -85.7, x1: -81.5, y0: 9.6, y1: 10.3, z0: 78.85, z1: 79.0 }],
+        lights: [[-85.0, 11.6, 77.9, 0.9, 2.0, 9.0], [-92.0, 11.6, 77.9, 0.8, 1.8, 8.0]] });
       loadSculptedGLB('model/new_building21.glb?v=2mo', 'NewBuilding21', {
         hideBox: [
           { re: /^(FURN|WALL|DOOR|WALK_FLOOR)_exterior_i\d+$/, x0: -104.0, x1: -70.5, y0: 0.2, y1: 16.0, z0: -267.0, z1: -234.0 },   // อาคาร Modern House เดิม
