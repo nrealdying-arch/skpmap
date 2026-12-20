@@ -1651,6 +1651,7 @@ async function loadRobloxModels() {
         hide: { WALL_structure_i438: [18, 19, 20], FURN_structure_i438: [55], FURN_structure_i17: [302] },
         cut: [{ re: /^WALL_structure_m81$/, x0: -55.1, x1: -54.2, y0: 0.5, y1: 7.5, z0: -24.0, z1: -14.4 }],
         lights: [[-53.6, 4.4, -19.5, 0.9, 2.0, 6.0], [-56.2, 3.2, -19.5, 0.7, 1.6, 5.0]] });
+      buildWavingFlags();         // ธงชาติไทยเสากลาง + ธงชมพู-ฟ้า 2 เสาข้าง พริ้วตามลม (หมุด 7)
       buildChristmasFlagpole();   // ซุ้มคริสต์มาสหน้าเสาธง (model/christmas_flagpole.glb) เดินลอดซุ้มโค้งเข้าไปข้างในได้
       buildBuilding1Elevator(); // สร้างปล่องลิฟต์ ห้องโดยสาร ประตูเลื่อน 5 ชั้น และระบบลิฟต์ใช้งานจริง (อาคารเฉลิมพระเกียรติ)
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
@@ -4342,6 +4343,62 @@ function buildB1ElevatorCorridor() {
   }
 }
 
+// ---------- ธงพริ้วตามลมที่ลานเสาธง (หมุด 7) ----------
+// แทนผืนธงกล่องแข็งเดิม 2 ผืน (WALL_interiors_b1_m81 ฟ้า / m108 ชมพู) ด้วยผืนธงโบกสะบัดใน Vertex Shader + ธงไตรรงค์ที่เสากลาง
+// Geometry ผืนเดียวใช้ร่วมกันทั้ง 3 ผืน, เวลาเป็น uniform ร่วม (อัปเดตค่าเดียวต่อเฟรม ไม่สร้างอ็อบเจกต์ในลูป)
+const FLAG_WIND = { uTime: { value: 0 } };
+function buildWavingFlags() {
+  if (buildWavingFlags.done) return; buildWavingFlags.done = true;
+  // ซ่อนผืนธงกล่องเดิม (ตัดเฉพาะสามเหลี่ยมในกล่องรอบผืนธง)
+  onModelParts((m) => m.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !/^WALL_interiors_b1_m(81|108)$/.test(o.name) || !o.geometry.index) return;
+    if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
+    o.updateMatrixWorld(true);
+    const pos = o.geometry.attributes.position, idx = o.geometry.index.array, v = new THREE.Vector3(); let n = 0;
+    for (let t = 0; t < idx.length; t += 3) {
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, idx[t + k]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; cz += v.z; }
+      cx /= 3; cy /= 3; cz /= 3;
+      if (cx > -24.3 && cx < -15.2 && cy > 15.9 && cy < 18.9 && cz > 47.2 && cz < 55.2) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
+    }
+    if (n) { o.geometry.index.needsUpdate = true; rebuildColliders(); }
+  }));
+  // ผืนธง: x 0..1 (ขอบ x=0 ติดเสา), y -0.5..0.5
+  const geo = new THREE.PlaneGeometry(1, 1, 24, 6); geo.translate(0.5, 0, 0);
+  const stripeTex = (cols, weights) => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 96; const x = c.getContext('2d');
+    const sum = weights.reduce((a, b) => a + b, 0); let y = 0;
+    cols.forEach((col, i) => { const h = Math.round(96 * weights[i] / sum); x.fillStyle = col; x.fillRect(0, y, 4, h); y += h; });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+  };
+  const wavyMat = (map) => {
+    const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = FLAG_WIND.uTime;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          float fU = position.x, fPh = modelMatrix[3][0] * 0.7 + modelMatrix[3][2] * 0.3;
+          float fA = 0.22 * fU * (0.75 + 0.25 * sin(uTime * 0.6 + fPh));
+          float fW = 6.2 * fU - uTime * 3.1 + fPh;
+          objectNormal = normalize(vec3(-fA * 6.2 * cos(fW) - 0.22 * sin(fW), 0.0, 1.0));`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.z += fA * sin(fW) + 0.04 * fU * sin(uTime * 4.3 + position.y * 3.0 + fPh);
+          transformed.x -= 0.03 * fU * fU;`);
+    };
+    return m;
+  };
+  const pinkBlue = wavyMat(stripeTex(['#ffcbef', '#22d8f6'], [1, 1]));
+  const thai = wavyMat(stripeTex(['#a51931', '#f4f5f8', '#2d2a4a', '#f4f5f8', '#a51931'], [1, 1, 2, 1, 1]));
+  const grp = new THREE.Group(); grp.name = 'WavingFlags'; scene.add(grp);
+  const dir = new THREE.Vector3(-2.63, 0, -2.05).normalize(), rotY = Math.atan2(-dir.z, dir.x);   // ทิศปลายธง (ตามผืนเดิม)
+  const addFlag = (mat, hx, hz, yMid, w, h) => {
+    const f = new THREE.Mesh(geo, mat); f.position.set(hx, yMid, hz); f.rotation.y = rotY; f.scale.set(w, h, 1);
+    f.castShadow = false; f.receiveShadow = false; f.frustumCulled = false; grp.add(f);
+  };
+  addFlag(pinkBlue, -21.42, 49.51, 17.39, 3.33, 2.72);   // เสาซ้าย
+  addFlag(pinkBlue, -15.40, 54.92, 17.39, 3.33, 2.72);   // เสาขวา
+  addFlag(thai, -17.03 + dir.x * 0.24, 51.04 + dir.z * 0.24, 22.85, 4.2, 2.8);   // เสากลาง (สูงสุด) ธงไตรรงค์ 2:3
+}
 // ---------- ซุ้มคริสต์มาสหน้าเสาธง (หมุด 26) บนลานหน้าฐานเสาธงตรงกลาง (model/christmas_flagpole.glb) ----------
 // ลานปูหน้าฐานเสาธง 3 เสา (ขอบฐาน Z≈57.6, ขอบคันหินฝั่งตะวันออก X≈-15.6) พื้นลาน y≈-0.04
 // พื้นหญ้า 8.0 x 5.2 ม. กลาง (-22.03, 56.61) วางพอดีในกรอบแดงหน้าฐานเสาธง: แนวยาว 8 ม. ขนานแนวฐาน 2 วง (ทิศ (0.68, 0.73))
@@ -7520,6 +7577,7 @@ let _shadowTick = 0;
 const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  FLAG_WIND.uTime.value = t;
   updateRouteFx(t);
   updateBuilding1Elevator(dt);
   updateBuilding2Elevator(dt);
