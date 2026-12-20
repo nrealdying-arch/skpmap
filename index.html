@@ -1634,10 +1634,11 @@ async function loadRobloxModels() {
       loadSculptedGLB('model/b1_rear_door.glb?v=1mo', 'B1RearDoor', {   // ประตูกระจกบานคู่ด้านหลังชั้น 1 (ฝั่งลานหญ้า/โดม): ผนังล่างฟ้าอมเทา แถบหน้าต่าง กันสาดแดง กระถางต้นไม้ คอยล์ร้อนแอร์ 2 เครื่อง
         hide: { WALL_structure_i440: [32, 34] },
         cut: [{ re: /^(DOOR_exterior_m32|DOOR_exterior_m96|FURN_exterior_m99|FURN_exterior_m0|FURN_exterior_m100|FURN_interiors_b1_m130|FURN_interiors_b1_m27|FURN_interiors_b1_m43|WALL_structure_m67)$/, x0: -43.6, x1: -41.0, y0: -0.6, y1: 5.6, z0: 103.5, z1: 135.6 }] });
-      loadSculptedGLB('model/b1_dome_corridor.glb?v=1mo', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
-        hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+      loadSculptedGLB('model/b1_dome_corridor.glb?v=2mo', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
+        hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16], WALL_structure_i24: [24] },   // i24#24 = แผ่นลาดเอียง 45° เดิมที่ทับขั้นบันไดใหม่
         hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
-        cut: [{ re: /^DOOR_interiors_b1_m113$|^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
+        cut: [{ re: /^DOOR_interiors_b1_m113$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 101.5, z1: 103.75 },   // กระจกประตูเดิมสีฟ้า (เศษที่เหลือเป็นแท่งฟ้าลอย 2 ต้น)
+              { re: /^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
         lights: [[11.85, 5.5, 91.0, 1.1, 2.4, 8.5], [11.85, 5.5, 99.0, 1.1, 2.4, 8.5]],
         onLoad: fitDomeCorridor });
       loadSculptedGLB('model/library_interior.glb?v=1mo', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
@@ -3978,6 +3979,18 @@ function fitDomeCorridor(g) {
     const s = add('WALK_FLOOR_DOM_Step' + k, C.xR - C.xL + 0.3, h, 0.30, C.axis, top - h / 2, z0 + 0.15, stepMat);
     s.castShadow = false; registerWalkable(s);
   }
+  // ลบสามเหลี่ยมเสียรูป (ยาวพาดทั้งอาคาร) ใน WALK_STAIR_structure_m26 ที่ทำให้พื้นโถงนูนเป็นสันที่ y≈1.2
+  onModelParts((m) => m.traverse(o => {
+    if (o.name !== 'WALK_STAIR_structure_m26' || !o.isMesh || !o.geometry.index) return;
+    if (!o.geometry.userData.ownIndex) { o.geometry.setIndex(o.geometry.index.clone()); o.geometry.userData.ownIndex = true; }
+    o.updateMatrixWorld(true);
+    const pos = o.geometry.attributes.position, idx = o.geometry.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let n = 0;
+    for (let t = 0; t < idx.length; t += 3) {
+      a.fromBufferAttribute(pos, idx[t]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(o.matrixWorld);
+      if (Math.max(a.x, b.x, c.x) - Math.min(a.x, b.x, c.x) > 40 || Math.max(a.z, b.z, c.z) - Math.min(a.z, b.z, c.z) > 40) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
+    }
+    if (n) { o.geometry.index.needsUpdate = true; rebuildColliders(); }
+  }));
   g.updateMatrixWorld(true);
   rebuildColliders(true);
 }
