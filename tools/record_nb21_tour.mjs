@@ -17,8 +17,10 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': types[path.extname(f).toLowerCase()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 }).listen(0);
 const port = srv.address().port;
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'].filter(a => process.env.TOUR_GPU ? !/swiftshader/.test(a) : true) });
-const page = await browser.newPage({ viewport: { width: W, height: H } });
+let browser, page;
+async function openPage() {
+browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--disable-dev-shm-usage'].filter(a => process.env.TOUR_GPU ? !/swiftshader/.test(a) : true) });
+page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on('pageerror', e => console.error('PAGE ERROR:', e.message));
 if (THREE_DIR) await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: path.join(THREE_DIR, r.request().url().split('three@0.160.0/')[1].split('?')[0]), contentType: 'application/javascript' }));
 await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
@@ -26,6 +28,8 @@ await page.goto(`http://127.0.0.1:${port}/index.html?tour=nb21`);
 console.log('กำลังโหลดโมเดล…');
 await page.waitForFunction(() => window.__tourFrame && document.getElementById('tourCap'), null, { timeout: 0, polling: 1000 });
 await page.waitForTimeout(2000);
+}
+await openPage();
 const PREVIEW = arg('preview', '');   // เช่น --preview 5,30,55 = บันทึกภาพนิ่งตรวจก่อนอัดจริง
 if (PREVIEW) {
   const t0 = Date.now();
@@ -36,8 +40,11 @@ const total = Math.round(DUR * FPS), parts = [];
 for (let c0 = 0; c0 < total; c0 += CHUNK * FPS) {
   const c1 = Math.min(total, c0 + CHUNK * FPS), name = path.join(TMP, `part_${String(parts.length).padStart(2, '0')}.mp4`);
   parts.push(name); if (fs.existsSync(name)) { console.log('ข้าม (มีแล้ว)', name); continue; }
+  for (let attempt = 1; ; attempt++) {
+  let ff = null;
+  try {
   const tmp = name.replace(/\.mp4$/, '.tmp.mp4');
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+  ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
   const t0 = Date.now();
   for (let f = c0; f < c1; f++) {
     const url = await page.evaluate(([t, rs]) => window.__tourFrame(t, 1920, 1080, 0.92, rs), [f / FPS, RS]);
@@ -47,6 +54,15 @@ for (let c0 = 0; c0 < total; c0 += CHUNK * FPS) {
   }
   ff.stdin.end(); const code = await new Promise(r => ff.on('close', r));
   if (code !== 0) throw new Error('ffmpeg ล้มเหลว ' + name); fs.renameSync(tmp, name);
+  break;
+  } catch (e) {   // หน้าเว็บ/WebGL ล่ม (หน่วยความจำไม่พอ) -> เปิดหน้าใหม่แล้วอัดช่วงนี้ซ้ำ
+    console.error('\nอัดช่วง', name, 'ไม่สำเร็จ:', e.message, '-> เปิดหน้าใหม่ (ครั้งที่', attempt, ')');
+    try { ff && ff.kill('SIGKILL'); } catch (e3) {}
+    if (attempt >= 4) throw e;
+    try { await browser.close(); } catch (e2) {}
+    await openPage();
+  }
+  }
 }
 await browser.close(); srv.close();
 fs.writeFileSync(path.join(TMP, 'list.txt'), parts.map(p => `file '${p.replace(/\\/g, '/')}'`).join('\n'));
