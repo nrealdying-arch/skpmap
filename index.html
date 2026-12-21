@@ -16,7 +16,7 @@
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;font-family:'Sarabun',system-ui,sans-serif;background:#cfe3f3;color:#1d2733}
-  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #c{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block;touch-action:none}
   #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
   .lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;pointer-events:auto;cursor:pointer;white-space:nowrap;will-change:transform}
   .pin{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#d62828;color:#fff;font-weight:700;font-size:14px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
@@ -937,10 +937,34 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 // BVH เร่งการยิง Raycast หาพื้น (groundAt/seam/เพดาน): จากราว 10 ms/ครั้ง เหลือระดับไมโครวินาที — สร้างแบบ lazy เฉพาะพื้นที่ถูกยิงจริง
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
 // ตัวโหลด glTF ที่รองรับไฟล์บีบอัด EXT_meshopt_compression (โมเดลหลักถูกบีบอัดเพื่อลดเวลาโหลดแผนที่)
+// รอ 1 เฟรม (requestAnimationFrame) ให้ Main Thread ได้วาดจอ/รับสัมผัส — มี setTimeout สำรองกรณีแท็บถูกซ่อน (rAF หยุด)
+const nextFrame = () => new Promise(r => { let done = false; requestAnimationFrame(() => { if (!done) { done = true; r(); } }); setTimeout(() => { if (!done) { done = true; r(); } }, 120); });
+// คิวโหลด .glb: บนมือถือ/iOS/เครื่องสเปกต่ำ โหลดทีละ 1 ไฟล์ และคั่นด้วย rAF ทั้งก่อนและหลังประมวลผลแต่ละไฟล์ (ไม่ยิงพร้อมกันหลายสิบไฟล์จน iOS ค้าง)
+const GLB_QUEUE = {
+  items: [], running: 0, _pumping: false, done: 0,
+  get seq() { return IS_MOBILE || IS_LOW_END; },
+  busy() { return this.running > 0 || this.items.length > 0; },
+  push(job, front = false) { if (front) this.items.unshift(job); else this.items.push(job); this._pump(); },
+  async _pump() {
+    if (this._pumping) return; this._pumping = true;
+    while (this.items.length) {
+      const job = this.items.shift(); this.running++;
+      try { await job(); } catch (e) { console.warn('GLB_QUEUE', e); }
+      this.running--; this.done++;
+      await nextFrame();
+    }
+    this._pumping = false;
+    if (_rebuildPending) { _rebuildPending = false; await nextFrame(); buildObstacleIndex(); if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true; }   // สร้างดัชนีชนครั้งเดียวเมื่อคิวหมด
+  }
+};
 class GLTFLoader extends GLTFLoaderBase {
   constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); }
-  load(url, onLoad, onProgress, onError) {   // ทำเครื่องหมายวัสดุจากไฟล์โมเดล เพื่อสลับเป็นวัสดุเบา (Lambert) ในโหมดประหยัด
-    return super.load(url, (gltf) => { gltf.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.userData.fromGLTF = true; trackGLTFTextures(m); } }); onLoad && onLoad(gltf); }, onProgress, onError);
+  load(url, onLoad, onProgress, onError, opts = {}) {   // ทำเครื่องหมายวัสดุจากไฟล์โมเดล เพื่อสลับเป็นวัสดุเบา (Lambert) ในโหมดประหยัด
+    const wrap = (gltf) => { gltf.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.userData.fromGLTF = true; trackGLTFTextures(m); } }); onLoad && onLoad(gltf); };
+    if (!GLB_QUEUE.seq) return super.load(url, wrap, onProgress, onError);
+    GLB_QUEUE.push(() => new Promise((res) => {
+      super.load(url, async (gltf) => { await nextFrame(); try { wrap(gltf); } catch (e) { console.error(e); } res(); }, onProgress, (err) => { try { onError && onError(err); } finally { res(); } });
+    }), !!opts.front);
   }
 }
 // ประหยัดแรม: รูปภาพในไฟล์ .glb ถูกถอดรหัสเป็น ImageBitmap ค้างอยู่ในหน่วยความจำ "ซ้ำ" กับสำเนาบนการ์ดจอ
@@ -1023,7 +1047,8 @@ $('schoolName').textContent = D.school.name;
 $('schoolSub').textContent = D.school.subtitle;
 
 // ---------- พื้นฐานฉาก ----------
-const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900);
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_MOBILE = IS_IOS || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900);
 const canvas = $('c');
 // ---------- ระดับคุณภาพภาพ 3 ระดับ: 0 = ลื่นไหลสุด (Ultra Low), 1 = ปกติ, 2 = คมชัด (มือถือ/แท็บเล็ตเริ่มที่ลื่นไหลสุด คอมพิวเตอร์เริ่มที่ปกติ) ----------
 //  lite = ใช้วัสดุ Lambert แทน PBR (MeshStandard) · shadows: 0 ปิด, 1 เงานิ่ง (วาดใหม่เฉพาะตอนฉากเปลี่ยน), 2 เงาตามตัวละคร · fps = เพดานเฟรมเรต (0 = ไม่จำกัด)
@@ -1045,10 +1070,22 @@ if (!QUALITY_USER && IS_LOW_END) QUALITY = 0;
 try { if (!QUALITY_USER && localStorage.getItem('skp-ctx-lost') === '1') QUALITY = 0; } catch (e) {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE && QUALITY >= 1, powerPreference: IS_MOBILE ? 'default' : 'high-performance' });
 const QP = () => QUALITY_PRESETS[QUALITY];
-const qualityMaxPR = () => Math.min(devicePixelRatio || 1, QP().pr);
-let hiGfx = QP().shadows > 0 && new URLSearchParams(location.search).get('tour') !== 'nb21';   // โหมดทัวร์วิดีโอ: ไม่ใช้เงา (เรนเดอร์เร็ว/ใช้หน่วยความจำน้อย)
+const qualityMaxPR = () => Math.min(devicePixelRatio || 1, QP().pr, IS_IOS ? 1.0 : 9);   // iOS: pixelRatio ไม่เกิน 1.0 (โหมดลื่นพิเศษ 0.85) ป้องกันหน่วยความจำ WebGL เต็มจนเด้ง
+let hiGfx = !IS_IOS && QP().shadows > 0 && new URLSearchParams(location.search).get('tour') !== 'nb21';   // โหมดทัวร์วิดีโอ: ไม่ใช้เงา (เรนเดอร์เร็ว/ใช้หน่วยความจำน้อย)
 renderer.setPixelRatio(qualityMaxPR());
-renderer.setSize(innerWidth, innerHeight);
+// ขนาดจอจริงจาก CSS (100dvw/100dvh) — ไม่เขียน style ความกว้าง/สูงเป็น px ลง canvas (setSize(..., false)) จึงไม่ค้างค่าแนวตั้งหลังหมุนจอบน iOS
+function viewSize() {
+  const r = canvas.getBoundingClientRect();
+  let w = Math.round(r.width), h = Math.round(r.height);
+  if (!(w > 0 && h > 0)) { w = innerWidth; h = innerHeight; }
+  return [w, h];
+}
+function applyViewportSize() {
+  const [w, h] = viewSize();
+  renderer.setSize(w, h, false);
+  if (typeof camera !== 'undefined' && camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
+}
+renderer.setSize(...viewSize(), false);
 renderer.shadowMap.enabled = hiGfx;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;   // อัปเดต shadow map เป็นช่วง ๆ (ไม่ต้องวาดเงาใหม่ทุกเฟรม)
@@ -1062,7 +1099,7 @@ const DAY_SKY = new THREE.Color(0xcfe3f3), NIGHT_SKY = new THREE.Color(0x0b1424)
 scene.background = DAY_SKY.clone();
 scene.fog = new THREE.Fog(DAY_SKY.clone(), QP().fogNear, QP().fogFar);
 
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, QP().far);
+const camera = new THREE.PerspectiveCamera(50, viewSize()[0] / viewSize()[1], 0.25, QP().far);
 const HOME_POS = new THREE.Vector3(240, 165, 110), HOME_TGT = new THREE.Vector3(-15, 6, 10);
 camera.position.copy(HOME_POS);
 const controls = new OrbitControls(camera, canvas);
@@ -1252,14 +1289,15 @@ function inDoorZone(zones, x0, x1, z0, z1, y0, y1) {
 }
 let B2_DOOR_ZONES = [];
 
-function buildObstacleIndex() {
+const _obsIdx = new Set();   // Mesh ที่อยู่ในดัชนีชนแล้ว (ใช้กับการเพิ่มแบบ incremental)
+// onlyMeshes: เพิ่มเฉพาะ Mesh ชุดใหม่ลงดัชนีเดิม (ไม่สแกนทั้งฉากซ้ำ) — null = สร้างใหม่ทั้งหมด
+function buildObstacleIndex(onlyMeshes = null) {
+  const incr = !!(onlyMeshes && obsBuilt);
   _walkBoxN = -1;   // ให้คำนวณกล่องขอบเขตพื้นเดินได้ใหม่ (Broad-phase ของ groundAt)
-  OBS_OBBS.length = 0;
-  OBS_TRIS.length = 0;
-  OBS_GRID.clear();
+  if (!incr) { OBS_OBBS.length = 0; OBS_TRIS.length = 0; OBS_GRID.clear(); _obsIdx.clear(); }
   if (!model || !obstacleMeshes.length) return;
   // อัปเดต Matrix โลกของทุกกลุ่มโมเดล (ทั้งโครงสร้างหลักและโมเดลเสริมทุกอาคาร) ก่อนสร้าง Spatial Hash Collider!
-  scene.updateMatrixWorld(true);
+  if (incr) { for (const m of onlyMeshes) m.updateWorldMatrix(true, false); } else scene.updateMatrixWorld(true);
 
   const mWorld = new THREE.Matrix4(), instM = new THREE.Matrix4();
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
@@ -1267,9 +1305,10 @@ function buildObstacleIndex() {
   const cLoc = new THREE.Vector3(), sLoc = new THREE.Vector3();
   const axX = new THREE.Vector3(), axY = new THREE.Vector3(), axZ = new THREE.Vector3(), ctr = new THREE.Vector3();
 
-  const doorZones = B2_DOOR_ZONES = findB2DoorwayZones();
+  const doorZones = B2_DOOR_ZONES = (!incr || onlyMeshes.some(m => /interiors_b2/.test(m.name))) ? findB2DoorwayZones() : B2_DOOR_ZONES;
 
-  for (const mesh of obstacleMeshes) {
+  for (const mesh of (incr ? onlyMeshes : obstacleMeshes)) {
+    if (_obsIdx.has(mesh)) continue; _obsIdx.add(mesh);
     const geo = mesh.geometry;
     if (!geo || !geo.attributes?.position) continue;
     if (!geo.boundingBox) geo.computeBoundingBox();
@@ -1376,8 +1415,16 @@ function buildObstacleIndex() {
   }
   obsBuilt = true;
 }
-let _rebuildTimer = null;
+let _rebuildTimer = null, _rebuildPending = false;
+// เพิ่มเฉพาะ Mesh ของ root ที่เพิ่งโหลดลงดัชนีชน (ไม่สแกนทั้งฉาก)
+function addColliders(root) {
+  if (!obsBuilt) { rebuildColliders(); return; }
+  const list = []; root.traverse(o => { if (o.isMesh && _obsSet.has(o)) list.push(o); });
+  if (list.length) buildObstacleIndex(list); else _walkBoxN = -1;
+}
 function rebuildColliders(immediate = false) {
+  // มือถือ/iOS: ระหว่างคิวโหลดยังไม่หมด ไม่สแกนทั้งฉากซ้ำทุกไฟล์ -> รวมไว้สร้างครั้งเดียวตอนคิวหมด
+  if (GLB_QUEUE.seq && GLB_QUEUE.busy()) { _rebuildPending = true; clearTimeout(_rebuildTimer); _rebuildTimer = null; return; }
   if (immediate) { clearTimeout(_rebuildTimer); _rebuildTimer = null; buildObstacleIndex(); return; }
   clearTimeout(_rebuildTimer);
   _rebuildTimer = setTimeout(() => { _rebuildTimer = null; buildObstacleIndex(); }, 60);
@@ -1800,7 +1847,7 @@ async function loadRobloxModels() {
       Promise.allSettled(customModelPromises).then(() => { rebuildColliders(true); trimSmallPropShadows(); });
     }
     scene.updateMatrixWorld(true);
-    rebuildColliders(true);
+    buildObstacleIndex();   // ดัชนีชนของตัวโรงเรียนต้องพร้อมทันที (ไม่รอคิวโหลด)
     for (const [b, r] of RT) r.top = modelTop(b);
   };
 
@@ -1822,17 +1869,25 @@ async function loadRobloxModels() {
       }
       finishScene();
       $('loading')?.remove();
-      toast('โหลดตัวโรงเรียนเสร็จแล้ว — กำลังโหลดเฟอร์นิเจอร์ในห้องเรียนเพิ่มเติม…', 2600);
-      // ทยอยโหลดภายในทีละอาคารแบบไม่บล็อกหน้าจอ
-      for (let i = 0; i < intFiles.length; i++) {
-        try {
-          const g = await loadOne(intFiles[i]);
-          attachPart(g, intFiles[i]);
-          model.updateMatrixWorld(true);
-        } catch (e) { console.warn('ข้ามไฟล์ภายในบนมือถือ:', intFiles[i], e); }
+      toast('โหลดแผนที่เสร็จแล้ว — ภายในห้องเรียนจะโหลดเมื่อเข้าโหมดเดินใกล้อาคาร', 2600);
+      // มือถือ/iOS: ไม่โหลดภายในอาคาร (interiors_*.glb) ตอนเปิดเว็บ — โหลดตามระยะจริงเมื่อเดินเข้าใกล้ ทีละไฟล์ผ่านคิว และถอดออก (dispose) เมื่อออกห่าง
+      for (const url of intFiles) {
+        const L = { url, groupName: url.replace(/^.*\//, '').replace(/\?.*$/, ''), part: true, state: 'idle', g: null, near: 0, gen: 0 };
+        L.zone = LAZY_INTERIORS.zoneOf(L.groupName);
+        L.box = LAZY_INTERIORS.cachedBox(url) || LAZY_INTERIORS.knownBox(url);
+        L.fetch = () => new Promise((res) => {
+          const gen = ++L.gen; L.state = 'loading';
+          loader.load(url, (gltf) => {
+            if (L.gen !== gen || L.state !== 'loading') { disposeObject3D(gltf.scene); res(); return; }
+            attachPart(gltf, url); gltf.scene.updateMatrixWorld(true);
+            L.g = gltf.scene; L.state = 'loaded'; L.near = performance.now();
+            LAZY_INTERIORS.onLoaded(L); addColliders(gltf.scene); _cullT = 0;
+            res();
+          }, undefined, (err) => { console.warn('โหลดภายในไม่สำเร็จ:', url, err); L.state = 'idle'; res(); });
+        });
+        if (L.box) LAZY_INTERIORS.list.push(L);
+        else { L.fetch(); LAZY_INTERIORS.list.push(L); }   // ไม่รู้ขอบเขต (ไฟล์ใหม่) -> โหลดครั้งเดียวผ่านคิวเพื่อวัดขอบเขต
       }
-      buildObstacleIndex();
-      toast('โหลดภายในห้องเรียนครบทุกอาคารแล้ว — เดินสำรวจได้เลย!', 2600);
     } else {
       // เดสก์ท็อป: โหลดโครงสร้าง+ภายนอกพร้อมกันก่อน แสดงแผนที่ทันที แล้วโหลดภายในทุกอาคารแบบขนานตามมา (ไม่บล็อกหน้าจอโหลด)
       const coreFiles = files.filter(f => !/interiors_/i.test(f));
@@ -4175,9 +4230,20 @@ const LAZY_INTERIORS = {
   KEY: 'skp-lazy-box-v1',
   _cache: (() => { try { return JSON.parse(localStorage.getItem('skp-lazy-box-v1') || '{}'); } catch (e) { return {}; } })(),
   // เฉพาะโมเดลภายในอาคารที่ไม่มีโค้ดผูกหลังโหลด (onLoad) — ถอด/โหลดซ้ำได้ปลอดภัย ประตู/พื้นเดินลงทะเบียนใหม่ทุกครั้ง
-  eligible: (name, opts) => !opts.onLoad && !opts.keepLoaded && SCULPT_INTERIOR_RE.test(name + '_SculptedGLB') && !new URLSearchParams(location.search).has('tour'),
+  eligible: (name, opts) => !!opts.part || !opts.onLoad && !opts.keepLoaded && SCULPT_INTERIOR_RE.test(name + '_SculptedGLB') && !new URLSearchParams(location.search).has('tour'),
   cachedBox(url) { const b = this._cache[url]; return Array.isArray(b) && b.length === 6 ? new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])) : null; },
-  startLazy: () => IS_LOW_END || QUALITY === 0,
+  startLazy: () => IS_MOBILE || IS_LOW_END || QUALITY === 0,
+  // ขอบเขตห้องที่วัดไว้แล้ว (พิกัดโลก) — มือถือเปิดครั้งแรกก็ไม่ต้องโหลดห้องพวกนี้ตอนเริ่ม
+  KNOWN: {
+    'interiors_b1.glb': [-125.2, -0.4, -183.7, 92.8, 28.4, 156.2], 'interiors_b2.glb': [-107.4, -0.1, -162.9, -48.1, 28.9, -124.4], 'interiors_b3.glb': [-94.7, 0, -127.7, -45.7, 27.9, -29.2],
+    'b1_f2_wc_women.glb': [-88, 8.2, 70.3, -54.4, 12.8, 81.9], 'b1_f1_restroom.glb': [-80.1, 1.1, 76.4, -79, 7, 86.3], 'canteen_stalls.glb': [-92, 0.2, -104.8, -53.4, 10.8, -34.2],
+    'b1_admin_wall.glb': [-56.8, 1.1, 87.7, -56.2, 6.8, 99.5], 'b1_f2_techcenter.glb': [-81.8, 8.3, 59.1, -54.1, 12.6, 86], 'muankularb_hall.glb': [16.2, 0.9, 88.7, 28.1, 4.2, 103.2],
+    'b1_rear_door.glb': [-43.2, 0.5, 103.6, -41.1, 5.6, 135.5], 'library_interior.glb': [-71, 1.1, -23.7, -55.1, 4.6, 8.5], 'library_entrance.glb': [-56.1, 1.1, -28.6, -54.1, 7, -15.3]
+  },
+  knownBox(url) { const b = this.KNOWN[url.replace(/^.*\//, '').replace(/\?.*$/, '')]; return b ? new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])) : null; },
+  // โซน = อาคาร: มือถือ/iOS เก็บภายในค้างไว้ไม่เกิน 2 โซนพร้อมกัน
+  zoneOf: (name) => /interiors_b2/i.test(name) ? 'b2' : /interiors_b3/i.test(name) ? 'b3' : /Canteen/i.test(name) ? 'canteen' : 'b1',
+  maxZones: () => IS_MOBILE ? 2 : 99,
   loadDist: () => Math.max(QP().cullNear, QP().cullWalk) + 40,   // ไกลกว่าระยะที่ห้องจะแสดงผล (cull + 15) เสมอ -> ผู้เล่นไม่เห็นการโหลด
   unloadDist() { return this.loadDist() + (IS_LOW_END ? 30 : 60); },
   onLoaded(L) {
@@ -4191,7 +4257,7 @@ const LAZY_INTERIORS = {
     if (L.state === 'loading') { L.state = 'idle'; L.gen++; return; }
     if (L.state !== 'loaded' || !L.g) return;
     const g = L.g; L.g = null; L.state = 'idle';
-    unregisterColliders(g); L.grp.remove(g); _scParts.delete(g);
+    unregisterColliders(g); g.parent?.remove(g); _scParts.delete(g);
     disposeObject3D(g); this.unloaded++;
     rebuildColliders();
     if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
@@ -4199,11 +4265,23 @@ const LAZY_INTERIORS = {
   update(dt) {
     this._t -= dt; if (this._t > 0 || !model) return; this._t = 0.3;
     const p = camera.position, ld = this.loadDist(), ud = this.unloadDist(), now = performance.now();
+    // มือถือ/iOS: โหลดภายในเฉพาะตอน "โหมดเดิน" เท่านั้น (โหมดหมุนกล้องดูภาพรวมไม่ต้องใช้)
+    const allow = !IS_MOBILE || walking;
+    if (allow) this._walkT = now;
+    // เลือกโซนที่ใกล้สุดไม่เกิน maxZones
+    const zd = new Map();
+    for (const L of this.list) if (L.box) { const d = L.box.distanceToPoint(p); L._d = d; if (d < ld && (!zd.has(L.zone) || d < zd.get(L.zone))) zd.set(L.zone, d); }
+    const keep = new Set([...zd.entries()].sort((a, b) => a[1] - b[1]).slice(0, this.maxZones()).map(e => e[0]));
+    let queued = 0;
     for (const L of this.list) {
       if (!L.box) continue;
-      const d = L.box.distanceToPoint(p);
-      if (d < ld) { L.near = now; if (L.state === 'idle') L.fetch(); }
-      else if (d > ud && L.state !== 'idle' && now - L.near > 8000) this.unload(L);   // หน่วง 8 วินาที กันโหลด/ถอดสลับไปมา
+      const d = L._d, inZone = keep.has(L.zone);
+      if (allow && inZone && d < ld) { L.near = now; if (L.state === 'idle' && queued < 1) { L.fetch(); queued++; } }   // สั่งโหลดรอบละ 1 ไฟล์ (เข้าคิวทีละไฟล์)
+      else if (L.state !== 'idle') {
+        const overLimit = !inZone && IS_MOBILE && zd.size > this.maxZones();
+        const idleMobile = IS_MOBILE && !walking && now - (this._walkT || 0) > 20000;
+        if (overLimit || idleMobile || (d > ud && now - L.near > 8000)) this.unload(L);   // หน่วง 8 วินาที กันโหลด/ถอดสลับไปมา
+      }
     }
   },
   stats() { const c = { loaded: 0, loading: 0, idle: 0 }; for (const L of this.list) c[L.state]++; return { ...c, total: this.list.length, unloadedTimes: this.unloaded }; }
@@ -4256,7 +4334,7 @@ function loadSculptedGLB(url, groupName, opts = {}) {
   }
   });
   // ระบบ Lazy Load + Distance Unload: ห้องภายในอาคาร (ไม่มี onLoad) จะถูกถอดออกจากหน่วยความจำ (dispose ครบ) เมื่ออยู่ไกล และโหลดใหม่เมื่อเข้าใกล้
-  const lazy = LAZY_INTERIORS.eligible(groupName, opts) ? { grp, url, groupName, state: 'idle', g: null, box: LAZY_INTERIORS.cachedBox(url), near: 0, gen: 0 } : null;
+  const lazy = LAZY_INTERIORS.eligible(groupName, opts) ? { grp, url, groupName, zone: LAZY_INTERIORS.zoneOf(groupName), state: 'idle', g: null, box: LAZY_INTERIORS.cachedBox(url) || LAZY_INTERIORS.knownBox(url), near: 0, gen: 0 } : null;
   if (lazy) LAZY_INTERIORS.list.push(lazy);
   const fetchGLB = () => new Promise((res) => { const gen = lazy ? ++lazy.gen : 0; if (lazy) lazy.state = 'loading'; new GLTFLoader().load(url, (gltf) => {
     if (lazy && (lazy.gen !== gen || lazy.state !== 'loading')) { disposeObject3D(gltf.scene); res(); return; }   // ถูกสั่งถอดระหว่างโหลด -> ทิ้งทันที
@@ -4292,7 +4370,7 @@ function loadSculptedGLB(url, groupName, opts = {}) {
     grp.add(g); grp.updateMatrixWorld(true);
     if (opts.onLoad) opts.onLoad(g);
     if (lazy) { lazy.g = g; lazy.state = 'loaded'; lazy.near = performance.now(); LAZY_INTERIORS.onLoaded(lazy); }
-    rebuildColliders();
+    if (opts.onLoad) rebuildColliders(); else addColliders(g);   // ห้องที่ไม่มีโค้ดแก้ส่วนอื่น: เพิ่มเฉพาะชิ้นของห้องนี้ลงดัชนีชน
     res();
   }, undefined, (err) => { console.error('โหลด ' + url + ' ไม่สำเร็จ:', err); if (lazy) lazy.state = 'idle'; res(); }); });
   if (lazy) lazy.fetch = fetchGLB;
@@ -6363,9 +6441,9 @@ function dismissRotateTip() { _rotateDismissed = true; try { sessionStorage.setI
 $('rotateStay').addEventListener('click', dismissRotateTip);
 $('rotateGo').addEventListener('click', () => { enterFullscreen(); dismissRotateTip(); });
 (_portraitMQ.addEventListener ? _portraitMQ.addEventListener('change', updateRotateTip) : _portraitMQ.addListener(updateRotateTip));
-addEventListener('orientationchange', () => setTimeout(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); updateRotateTip(); }, 250));
+addEventListener('orientationchange', () => { onResize(); setTimeout(updateRotateTip, 260); });
 { let _rt = 0; const _rtI = setInterval(() => { updateRotateTip(); if (++_rt > 40) clearInterval(_rtI); }, 1500); }
-window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, LAZY_INTERIORS, get QUALITY() { return QUALITY; }, IS_LOW_END, GPU_NAME, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, get openables() { return interactiveOpenables; }, get drawInfo() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, trimSmallPropShadows, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
+window.__dbg = { scene, camera, controls, renderer, THREE, D, RT, walkableMeshes, wallMeshes, doorMeshes, obstacleMeshes, LAZY_INTERIORS, GLB_QUEUE, enterWalk, exitWalk, get walking() { return walking; }, IS_IOS, get QUALITY() { return QUALITY; }, IS_LOW_END, GPU_NAME, b1Elev, b2Elev, rebuildColliders, get b2DoorZones() { return B2_DOOR_ZONES; }, get obsStats() { return { obbs: OBS_OBBS.length / 8, tris: OBS_TRIS.length / 12, cells: OBS_GRID.size }; }, get model() { return model; }, get texFreedMB() { return Math.round(_texFreed / 1048576); }, get openables() { return interactiveOpenables; }, get drawInfo() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, trimSmallPropShadows, roomAt, goToRoom, enterWalk, enterFly, setNight, routeTo };
 
 // ---------- ป้ายลอย ----------
 const v3 = new THREE.Vector3();
@@ -7072,6 +7150,14 @@ const SEAM_RING_PROBES = [
 // พื้นที่ขยับได้ (ลิฟต์/ห้องโดยสาร) เป็นผู้สมัครเสมอ ; คำนวณกล่องใหม่เมื่อ rebuildColliders หรือจำนวนพื้นเปลี่ยน (ไม่สร้างอ็อบเจกต์ในลูป)
 let _walkBoxN = -1; const _walkBox = [], _walkDyn = [], _walkCand = [], _wbTmp = new THREE.Box3();
 const WALK_DYN_RE = /Lift|Elev|Cab|Cabin/i;
+// BVH เฉพาะพื้น/บันได/ทางลาด/ผนัง/ประตู (หรือ Mesh ที่สามเหลี่ยมเยอะ) — เฟอร์นิเจอร์ตกแต่งชิ้นเล็กใช้ raycast ปกติ (ไม่เปลืองแรม/เวลาสร้าง)
+const BVH_NAME_RE = /^(WALK|WALL|DOOR)_|Floor|Stair|Step|Ramp|Landing|Slab|Ground|Deck|Platform|Wall|Door/i;
+function bvhWorthy(m) {
+  if (m.userData._bvhOk !== undefined) return m.userData._bvhOk;
+  const nm = (m.name || '') + ' ' + (m.parent?.name || ''); const g = m.geometry;
+  const tris = g ? (g.index ? g.index.count : (g.attributes.position?.count || 0)) / 3 : 0;
+  return (m.userData._bvhOk = BVH_NAME_RE.test(nm) || (!/^(FURN|DECO)_/.test(m.name || '') && tris > 2000));
+}
 function ensureBVH(g) {   // สร้าง/สร้างใหม่ BVH เมื่อ geometry ถูกแก้ (ตัดสามเหลี่ยม/ย้ายจุดยอด) — เทียบ version ของ index/position
   if (!g || !g.attributes.position) return;
   // three-mesh-bvh คำนวณผิดกับจุดยอดแบบบีบอัด (interleaved/normalized จาก meshopt) -> แปลงเฉพาะ position ของพื้นเดินได้เป็น Float32 ครั้งเดียว (พิกัดเท่าเดิม)
@@ -7101,7 +7187,7 @@ function walkCandidates(x, z, r) {
   _walkCand.length = 0;
   for (let i = 0; i < list.length; i++) {
     const b = _walkBox[i];
-    if (_walkDyn[i] || (x + r >= b[0] && x - r <= b[2] && z + r >= b[1] && z - r <= b[3])) { ensureBVH(list[i].geometry); _walkCand.push(list[i]); }
+    if (_walkDyn[i] || (x + r >= b[0] && x - r <= b[2] && z + r >= b[1] && z - r <= b[3])) { if (bvhWorthy(list[i])) ensureBVH(list[i].geometry); _walkCand.push(list[i]); }
   }
   return _walkCand;
 }
@@ -7642,7 +7728,7 @@ function trimSmallPropShadows() {
 function setQuality(q) {
   QUALITY = q; const p = QP();
   if (QUALITY_USER) try { localStorage.setItem('skp-quality', String(q)); } catch (e) {}   // บันทึกเฉพาะที่ผู้ใช้เลือกเอง (ลดอัตโนมัติไม่ล็อกค่าถาวร)
-  hiGfx = p.shadows > 0;
+  hiGfx = !IS_IOS && p.shadows > 0;   // iOS: ปิดเงาเสมอ
   renderer.setPixelRatio(qualityMaxPR());
   renderer.shadowMap.enabled = hiGfx; sun.castShadow = hiGfx; renderer.shadowMap.needsUpdate = true;
   _liteT = 0;
@@ -7650,7 +7736,7 @@ function setQuality(q) {
   scene.fog.near = p.fogNear; scene.fog.far = p.fogFar;
   camera.far = p.far; camera.updateProjectionMatrix();
   scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });   // คอมไพล์ shader ใหม่ตามจำนวนไฟ/เงา
-  renderer.setSize(innerWidth, innerHeight);
+  applyViewportSize();
   _lightT = 0;
 }
 function setGfx(hi) { setQuality(hi ? 2 : 0); }
@@ -8041,7 +8127,16 @@ function flyMascot(eye, dt, t) {
 }
 
 // ---------- วนวาดภาพ ----------
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// อัปเดตทันที + ซ้ำหลัง 250 ms และ 600 ms (แถบ URL ของ iOS Safari/Chrome ยุบ/ขยายหลังหมุนจอ)
+let _rzT1 = 0, _rzT2 = 0;
+function onResize() {
+  applyViewportSize();
+  clearTimeout(_rzT1); clearTimeout(_rzT2);
+  _rzT1 = setTimeout(applyViewportSize, 250); _rzT2 = setTimeout(applyViewportSize, 600);
+}
+addEventListener('resize', onResize);
+window.visualViewport?.addEventListener('resize', onResize);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) onResize(); });
 // ---------- ประสิทธิภาพการเรนเดอร์ ----------
 // 1) เปิดไฟ PointLight เฉพาะดวงที่ใกล้กล้องจำนวนคงที่ (ทุกดวงที่เปิดอยู่เพิ่มภาระ shader ของทุกวัสดุ; จำนวนคงที่ = ไม่ต้องคอมไพล์ shader ใหม่)
 let _lightPool = [], _lightPoolT = 0, _lightT = 0;
@@ -8358,7 +8453,7 @@ let _qEmergency = false;
 function applyEmergencyQuality() {
   _qEmergency = true; const p = QUALITY_PRESETS[0];
   p.pr = Math.min(p.pr, 0.7); p.prMin = 0.6; p.far = 650; p.fogNear = 160; p.fogFar = 600; p.cullNear = 18; p.cullWalk = 26; p.lights = 1; p.fps = 30;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, p.pr)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, p.pr)); applyViewportSize();
   scene.fog.near = p.fogNear; scene.fog.far = p.fogFar; camera.far = p.far; camera.updateProjectionMatrix();
   _lightT = 0; _cullT = 0; _scT = 0;
   toast('เครื่องทำงานหนัก — ลดระยะมองเห็นเพิ่มเติมเพื่อความลื่น', 2600);
