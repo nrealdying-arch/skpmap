@@ -312,6 +312,18 @@
     #toast{top:calc(46px + env(safe-area-inset-top));font-size:13px}
     #fpsMeter{left:50%!important;bottom:calc(4px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)}
   }
+  /* มือถือแนวตั้ง (ผลตรวจ 390x844): ชื่อไม่ทับปุ่มเมนู, ตัวอักษร ≥ 12px, ปุ่มกด ≥ 40px, แถบ FPS ไม่ทับจอยขณะเดิน */
+  @media (max-width:700px){
+    body.fs-ok #title{max-width:calc(100vw - 152px)}
+    #title div{font-size:12px}
+    #walkhint{font-size:12px}
+    #fpsMeter{font-size:12px}
+    body.walking #fpsMeter{display:none!important}
+    .spdv{width:44px}
+    .spdv .pm{width:40px;height:40px}
+    .spdv b{font-size:12px}
+    #walkpad .jump,#walkpad .auto{height:42px}
+  }
 </style>
 </head>
 <body>
@@ -6397,6 +6409,18 @@ for (const [st, id, kid] of [[joy, 'joy', 'knob'], [joyL, 'joyL', 'knobL']]) {
 }
 let camYawOff = 0;
 const dz = (v) => Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88;
+// จอยสติ๊กแบบเดดโซนวงกลม (ไม่ดีดเข้าแกนเมื่อดันเฉียง) + ความยาวไม่เกิน 1 ; curve > 1 = ละเอียดช่วงต้น (ใช้กับหมุนกล้อง)
+// คืนค่าใส่ออบเจ็กต์ out ที่ใช้ซ้ำ (ไม่สร้างอ็อบเจกต์ใหม่ทุกเฟรม)
+const _stickMove = { x: 0, y: 0 }, _stickLook = { x: 0, y: 0 }, _lookSm = { x: 0, y: 0 };
+function stickRadial(st, out, dead = 0.14, curve = 1) {
+  const m = Math.hypot(st.x, st.y);
+  if (m <= dead) { out.x = out.y = 0; return out; }
+  const k = Math.pow(Math.min(1, (m - dead) / (1 - dead)), curve) / m;
+  out.x = st.x * k; out.y = st.y * k; return out;
+}
+// ปล่อยจอยเมื่อสลับแอป/แท็บ (กันค้างเดินเอง)
+for (const ev of ['blur', 'pagehide']) window.addEventListener(ev, () => { for (const st of [joy, joyL]) { st.id = null; st.x = st.y = 0; } for (const k of ['knob', 'knobL']) { const el = document.getElementById(k); if (el) el.style.transform = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) window.dispatchEvent(new Event('blur')); });
 
 // ================= นำทาง (NAV Graph ตามพิกัดจริงในโมเดล Roblox) =================
 const NAV = { nodes: [], edges: [] };
@@ -7166,7 +7190,7 @@ function updateWalk(dt) {
   collide = walking && !flyMode && !ap;
 
   const boost = (keys.Shift || keys.ShiftLeft || keys.ShiftRight) ? 2 : 1, sp = speedOf(speedLevel[flyMode ? 'fly' : 'walk'], flyMode) * boost * dt;
-  const jx = dz(joy.x), jy = dz(joy.y);
+  stickRadial(joy, _stickMove, 0.14, 1); const jx = _stickMove.x, jy = _stickMove.y;
   let turn = -jx * 1.7;
   if (keys.ArrowLeft) turn += 1.6;
   if (keys.ArrowRight) turn -= 1.6;
@@ -7892,13 +7916,18 @@ function loop() {
   updateInteractiveOpenables(dt);
   const third = walking && thirdPerson;
   if (walking && !dive) {
-    const lx = dz(joyL.x), ly = dz(joyL.y);
+    // หมุนกล้อง: เดดโซนวงกลม + curve 1.6 (เล็งละเอียด) + กรองสั่นแบบไม่ขึ้นกับ FPS (1 - e^(-k·dt))
+    stickRadial(joyL, _stickLook, 0.12, 1.6);
+    const sa = 1 - Math.exp(-14 * dt);
+    _lookSm.x += (_stickLook.x - _lookSm.x) * sa; _lookSm.y += (_stickLook.y - _lookSm.y) * sa;
+    if (Math.abs(_lookSm.x) < 1e-3) _lookSm.x = 0; if (Math.abs(_lookSm.y) < 1e-3) _lookSm.y = 0;
+    const lx = _lookSm.x, ly = _lookSm.y;
     if (third) {
-      camYawOff -= lx * 2.2 * dt;
+      camYawOff -= lx * 2.4 * dt;
       camYawOff = Math.atan2(Math.sin(camYawOff), Math.cos(camYawOff));
-      const moving = dz(joy.y) !== 0 || ap || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown;
+      const moving = _stickMove.y !== 0 || ap || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown;
       if (!lx && joyL.id === null && moving) camYawOff *= Math.max(0, 1 - dt * 1.5);
-    } else { yaw -= lx * 2.2 * dt; camYawOff = 0; }
+    } else { yaw -= lx * 2.4 * dt; camYawOff = 0; }
     pitch = Math.max(-1.2, Math.min(1.2, pitch - ly * 1.4 * dt));
   }
   mascot.visible = third;
@@ -8113,7 +8142,7 @@ function updateFpsMeter() {
   const fps = _fpsN * 1000 / (now - _fpsT); _fpsN = 0; _fpsT = now;
   if (!_fpsEl) {
     _fpsEl = document.createElement('div'); _fpsEl.id = 'fpsMeter';
-    _fpsEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:4px;z-index:60;font:600 11px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,25,45,.62);padding:3px 7px;border-radius:8px;cursor:pointer;user-select:none;pointer-events:auto';
+    _fpsEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:4px;z-index:60;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(15,25,45,.62);padding:3px 7px;border-radius:8px;cursor:pointer;user-select:none;pointer-events:auto';
     _fpsEl.title = 'แตะเพื่อซ่อน/แสดงตัววัด FPS';
     let hidden = false; try { hidden = localStorage.getItem('skp-fps') === '0'; } catch (e) {}
     _fpsEl.dataset.min = hidden ? '1' : '';
