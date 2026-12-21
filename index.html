@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>แผนที่ 3 มิติ — โรงเรียนนวมินทราชินูทิศ สวนกุหลาบวิทยาลัย ปทุมธานี</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;font-family:'Sarabun',system-ui,sans-serif;background:#cfe3f3;color:#1d2733}
@@ -324,6 +324,115 @@
     .spdv b{font-size:12px}
     #walkpad .jump,#walkpad .auto{height:42px}
   }
+
+  /* ================= ธีม UI "ป้ายนำทางสวนกุหลาบ" =================
+     โทนหลัก: น้ำเงินหมึก + กระจกฝ้าขาว ; ลายเซ็นเดียว = แถบสองสีชมพู|ฟ้า (สีประจำโรงเรียน) บนป้ายชื่อ หัวหน้าต่าง และสถานะที่เลือก
+     แก้เฉพาะหน้าตา (สี ตัวอักษร มุมโค้ง เงา โฟกัส) — ไม่แตะ id/class/ตำแหน่งที่ JS ใช้ */
+  :root{
+    --ink:#1b2a4a; --ink-2:#4a5a78; --sky:#3e8fd8; --sky-d:#2a6fb4; --pink:#e2558f;
+    --mist:#eef3f9; --line:rgba(27,42,74,.10); --glass:rgba(255,255,255,.86);
+    --stripe:linear-gradient(90deg,var(--pink) 0 50%,var(--sky) 50% 100%);
+    --sh:0 8px 26px rgba(27,42,74,.16),0 1px 2px rgba(27,42,74,.10);
+    --r-lg:16px; --r-md:11px; --font:'Anuphan','Sarabun',system-ui,sans-serif;
+  }
+  html,body,button,input,select,textarea{font-family:var(--font)}
+  body{color:var(--ink)}
+  #title,#toolbar,#menuBtn,#fsBtn,#quick button,#modes button,#floorBar,#routeBar,.panel,.spdv,#walkpad button{
+    background:var(--glass);color:var(--ink);box-shadow:var(--sh);border:1px solid var(--line)}
+  /* เบลอพื้นหลังเฉพาะคอม (บนมือถือการเบลอทับภาพ WebGL ทำให้ FPS ตก -> ใช้กระจกทึบขึ้นแทน) */
+  @media (pointer:fine) and (min-width:701px){
+    #title,#toolbar,#menuBtn,#fsBtn,#quick button,#modes button,#floorBar,#routeBar,.panel,.spdv,#walkpad button,#walkhint{-webkit-backdrop-filter:blur(12px) saturate(1.25);backdrop-filter:blur(12px) saturate(1.25)}
+  }
+  @media (pointer:coarse),(max-width:700px){ :root{--glass:rgba(255,255,255,.93)} body.night{--glass:rgba(22,32,52,.93)} }
+  /* ป้ายชื่อโรงเรียน: แถบสองสีด้านบน = จุดจำ */
+  #title{border-radius:var(--r-lg);padding:10px 15px 9px;overflow:hidden;position:fixed}
+  #title::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--stripe)}
+  #title h1{font-weight:700;letter-spacing:.005em;line-height:1.28;color:var(--ink)}
+  #title div{color:var(--ink-2);font-weight:500}
+  /* เมนูขวา */
+  #menuBtn{border-radius:var(--r-md);font-weight:600;color:var(--ink)}
+  #toolbar{border-radius:var(--r-lg);padding:7px;gap:4px}
+  .tb{background:transparent;color:var(--ink);font-weight:500;border-radius:var(--r-md);padding:9px 12px;position:relative;transition:background .15s}
+  .tb:hover{background:var(--mist);filter:none}
+  .tb.on{background:var(--ink);color:#fff}
+  .tb.on::before{content:'';position:absolute;left:5px;top:9px;bottom:9px;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--pink) 0 50%,var(--sky) 50% 100%)}
+  .tb.on{padding-left:15px}
+  /* ปุ่มกลมมุมจอ */
+  #quick button,#modes button{transition:transform .12s,background .15s}
+  #modes button.on{background:var(--ink);box-shadow:0 0 0 3px #fff,0 0 0 5px var(--pink),var(--sh)}
+  /* หน้าต่างรายละเอียด/รายการ */
+  .panel{border-radius:var(--r-lg);background:rgba(255,255,255,.94)}
+  .ph{position:relative;border-bottom:1px solid var(--line);padding:13px 14px 11px;font-size:15.5px;font-weight:700;color:var(--ink)}
+  .ph::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--stripe)}
+  .ph .x{background:var(--mist);color:var(--ink);border-radius:9px;width:32px;height:32px}
+  .ph .x:hover{background:#e1e9f3}
+  .pb{padding:12px 14px;line-height:1.55}
+  #list input{border:1px solid var(--line);background:var(--mist);border-radius:var(--r-md);padding:9px 12px;color:var(--ink)}
+  #list input:focus{outline:2px solid var(--sky);outline-offset:1px;background:#fff}
+  .li{border-radius:var(--r-md);padding:8px 6px}
+  .li:hover{background:var(--mist)}
+  .li small{color:var(--ink-2)}
+  .li .hit{color:var(--sky-d)}
+  .fl{background:var(--mist);border-radius:var(--r-md);color:var(--ink)}
+  .fl b{color:var(--sky-d)}
+  .room-badge{background:#e6f0fb;color:var(--sky-d);border-radius:999px}
+  .room-equip{background:#f3f8fe;border-left:3px solid var(--sky);border-radius:var(--r-md)}
+  .nophoto{background:var(--mist);color:var(--ink-2);border-radius:var(--r-md)}
+  #info img{border-radius:var(--r-md)}
+  .btn{background:var(--mist);color:var(--ink);font-weight:600;border-radius:var(--r-md)}
+  .btn:hover{background:#e1e9f3}
+  .btn.pri,#routeBar #rWalk,#routeBar #rFly{background:var(--sky-d);color:#fff}
+  .btn.pri:hover{background:var(--sky)}
+  .hint{background:#fff6dc;color:#5c4a12;border-radius:var(--r-md)}
+  .card{border:1px solid var(--line);border-radius:var(--r-md);background:#fff}
+  #routeBar{border-radius:var(--r-lg)}
+  #routeBar button{background:var(--mist);color:var(--ink);border-radius:var(--r-md);font-weight:600}
+  /* ป้ายบนแผนที่ */
+  .pin{background:var(--pink);border:2px solid #fff;box-shadow:0 2px 6px rgba(27,42,74,.35);font-weight:700}
+  .nm{background:rgba(27,42,74,.82);font-weight:500;border-radius:7px;padding:2px 9px}
+  .lbl.sel .pin,.lbl.sel .nm{background:var(--sky);color:#fff}
+  /* ข้อความช่วยสอน / ชื่อห้องตอนเดิน (ไม่บังกลางจอ) */
+  #walkhint{background:rgba(27,42,74,.84);color:#fff;border-radius:var(--r-md);font-weight:500;line-height:1.45;box-shadow:0 4px 14px rgba(27,42,74,.25)}
+  #where{background:var(--ink);border:1px solid rgba(255,255,255,.18);border-radius:999px;font-weight:600;box-shadow:var(--sh)}
+  #where::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pink);box-shadow:10px 0 0 var(--sky);margin-right:18px;vertical-align:1px}
+  #floorBar{border-radius:var(--r-lg)}
+  #floorBar button{background:var(--mist);color:var(--ink);border-radius:9px}
+  #floorBar button.on{background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--pink)}
+  .spdv{border-radius:var(--r-lg)}
+  .spdv .pm{color:var(--sky-d);background:var(--mist)}
+  #walkpad button{border-radius:var(--r-md)}
+  #walkpad .auto.on{background:var(--ink);color:#fff}
+  #walkpad .jump{color:var(--sky-d)}
+  /* โฟกัสคีย์บอร์ดเห็นชัด + เคารพการลดภาพเคลื่อนไหว */
+  button:focus-visible,.tb:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  /* เลย์เอาต์: ไม่ให้ปุ่ม/ข้อความซ้อนกัน (ตรวจที่ 390x844, 844x390, 1280x720) */
+  .spdv b{font-size:12px}
+  @media (min-width:701px){
+    #toolbar{max-width:200px}
+    #info,#editor{right:222px;max-height:calc(100vh - 100px)}
+    #list{max-height:calc(100vh - 290px)}
+  }
+  @media (max-width:700px){
+    #title{max-width:calc(100vw - 112px)}
+    body.fs-ok #title{max-width:calc(100vw - 172px)}
+    body:not(.menu-hidden) #title{max-width:calc(100vw - 172px)}
+    #toolbar{top:calc(92px + env(safe-area-inset-top))}
+  }
+  @media (pointer:coarse){
+    .tb{min-height:42px}
+    .ph .x{width:40px;height:40px}
+    #navHere,.room-actions .btn{min-height:40px}
+  }
+  /* มือถือ: เปิดหน้าต่างรายการ/รายละเอียดแล้วซ่อนปุ่มมุมจอและแถบ FPS ที่จะทับ (ปิดหน้าต่างแล้วกลับมาเอง) */
+  @media (max-width:700px),(pointer:coarse) and (max-height:550px){
+    body:has(.panel.show) #quick,body:has(.panel.show) #modes,body:has(.panel.show) #fpsMeter{display:none!important}
+  }
+  /* กลางคืน */
+  body.night{--glass:rgba(22,32,52,.86);--mist:#2a3852;--line:rgba(255,255,255,.10);--ink-2:#a9b6c6}
+  body.night #title,body.night #toolbar,body.night #menuBtn,body.night #fsBtn,body.night #quick button,body.night #modes button:not(.on),body.night #floorBar,body.night .spdv,body.night #walkpad button,body.night #routeBar{background:var(--glass);color:#e8eef6}
+  body.night #title h1,body.night .tb,body.night #floorBar button:not(.on),body.night #routeBar button{color:#e8eef6}
+  body.night .tb.on,body.night #modes button.on,body.night #floorBar button.on{background:var(--sky-d)}
 </style>
 </head>
 <body>
