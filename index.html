@@ -942,7 +942,7 @@ const nextFrame = () => new Promise(r => { let done = false; requestAnimationFra
 // คิวโหลด .glb: บนมือถือ/iOS/เครื่องสเปกต่ำ โหลดทีละ 1 ไฟล์ และคั่นด้วย rAF ทั้งก่อนและหลังประมวลผลแต่ละไฟล์ (ไม่ยิงพร้อมกันหลายสิบไฟล์จน iOS ค้าง)
 const GLB_QUEUE = {
   items: [], running: 0, _pumping: false, done: 0,
-  get seq() { return IS_MOBILE || IS_LOW_END; },
+  get seq() { return true; },   // ทุกอุปกรณ์: โหลดทีละไฟล์ + รวมการสร้างตัวกันชนไว้ครั้งเดียวตอนคิวว่าง
   busy() { return this.running > 0 || this.items.length > 0; },
   push(job, front = false) { if (front) this.items.unshift(job); else this.items.push(job); this._pump(); },
   async _pump() {
@@ -1681,6 +1681,27 @@ async function loadRobloxModels() {
     if (model) { part.updateMatrixWorld(true); for (const fn of modelOps) fn(part); }   // ไฟล์ที่โหลดตามมาทีหลัง: ทำงานซ่อน/ตัดชิ้นส่วนซ้ำให้ครบ
   };
 
+  // ภายในอาคาร (interiors_*.glb): ไม่โหลดตอนเปิดเว็บ — โหลดตามระยะเมื่อเดินเข้าใกล้ ทีละไฟล์ผ่านคิว และถอดออก (dispose) เมื่อออกห่าง
+  const registerStreamedInteriors = (intFiles) => {
+  for (const url of intFiles) {
+      const L = { url, groupName: url.replace(/^.*\//, '').replace(/\?.*$/, ''), part: true, state: 'idle', g: null, near: 0, gen: 0 };
+      L.zone = LAZY_INTERIORS.zoneOf(L.groupName);
+      L.box = LAZY_INTERIORS.cachedBox(url) || LAZY_INTERIORS.knownBox(url);
+      L.fetch = () => new Promise((res) => {
+        const gen = ++L.gen; L.state = 'loading';
+        loader.load(url, (gltf) => {
+          if (L.gen !== gen || L.state !== 'loading') { disposeObject3D(gltf.scene); res(); return; }
+          attachPart(gltf, url); gltf.scene.updateMatrixWorld(true);
+          L.g = gltf.scene; L.state = 'loaded'; L.near = performance.now();
+          LAZY_INTERIORS.onLoaded(L); addColliders(gltf.scene); _cullT = 0;
+          res();
+        }, undefined, (err) => { console.warn('โหลดภายในไม่สำเร็จ:', url, err); L.state = 'idle'; res(); });
+      });
+      if (L.box) LAZY_INTERIORS.list.push(L);
+      else { L.fetch(); LAZY_INTERIORS.list.push(L); }   // ไม่รู้ขอบเขต (ไฟล์ใหม่) -> โหลดครั้งเดียวผ่านคิวเพื่อวัดขอบเขต
+    }
+  };
+
   const loadOne = (url, onProg) => new Promise((resolve, reject) => {
     loader.load(url, resolve, onProg, (err) => reject(new Error(`โหลด ${url} ไม่สำเร็จ: ${err?.message || err}`)));
   });
@@ -1701,13 +1722,13 @@ async function loadRobloxModels() {
       buildTeacherHouse1();   // โหลดโมเดล 3 มิติบ้านพักครู 1 (model/teacher_house1.glb) แทนที่อาคารเดิมใน exterior.glb ขนาดฐาน 1:1
       buildAthletesDorm20();  // โหลดโมเดล 3 มิติหอพักนักกีฬา (สโมสรฟุตบอลสวนกุหลาบปทุม เอฟซี) ขนาดฐาน 1:1 ตรงพื้นที่เดิม
       buildRoseGardenCafe();  // โหลดโมเดล 3 มิติร้านกาแฟ/นมสด (Rose Garden Cafe' / Cafe by Beyond milk) ริมสนามฟุตบอล
-      buildPRLobby();         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
+      LAZY_INTERIORS.defer('PRLobby', [-91.2, 1.1, 53.3, -54.3, 7.2, 99.5], buildPRLobby);         // โหลดโมเดล 3 มิติโถงต้อนรับหน้าห้องประชาสัมพันธ์ อาคาร 1 ชั้น 1 (ผนังหินอ่อน ป้ายไฟนีออน ตู้คีออส)
       buildBuilding8();       // โหลดโมเดล 3 มิติอาคาร 8 (ห้องปกครอง / อาคารสมาคมผู้ปกครองและครู 2559) เดินเข้าสำรวจด้านในได้
       buildBuilding13();      // โหลดโมเดล 3 มิติอาคาร 13 (ห้องปฏิบัติการอุตสาหกรรม 4102 + คหกรรม 4101) ขนาดฐาน 1:1 เดินสำรวจภายในได้จริง
       buildStaniRuammit();    // โหลดโมเดล 3 มิติร้านอาหารริมถนน "สถานีรวมมิตร" (หลังคาลอนส้มอิฐ ป้ายไฟ ตู้แช่ โต๊ะเก้าอี้ ซุ้มอาหาร)
       addStairLandingPatches();   // ชานพักบันไดที่ขาดหายในโมเดลเดิม (บันไดตะวันออกอาคาร 1 ชั้น 2-3)
-      buildB1JanitorCloset();   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
-      buildB1ElevatorCorridor();   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
+      LAZY_INTERIORS.defer('Janitor', [-75.6, 1.1, 86.5, -66.5, 6.9, 89.1], buildB1JanitorCloset);   // ผนังหินอ่อนเส้นทองหน้าลิฟต์ชั้น 1 + ประตูข้างลิฟต์ + ห้องเก็บของแม่บ้านใต้บันได (model/janitor_room_b1.glb)
+      LAZY_INTERIORS.defer('ElevCorr', [-69.6, 1.1, 85.9, -57.2, 6.9, 100.3], buildB1ElevatorCorridor);   // โถงข้างลิฟต์ชั้น 1: ซุ้มพระบรมรูป ร.5 ศิลาฤกษ์ ช่องงานพัสดุ ประตูกลุ่มบริหารงบประมาณ/งานอำนวยการ (model/b1_elevator_corridor.glb)
       // ร้านค้าโรงอาหาร: จุดจำหน่ายน้ำดื่ม / ร้าน 1-2 (ก๋วยเตี๋ยวไก่ ผลไม้) / SKP SHOP
       // แนวล็อกร้านอาหาร 1-16 (8 ล็อก ผนังฝั่งตะวันตกของโรงอาหาร) — ล็อกเหนือสุดสร้างเพิ่มใหม่สำหรับร้าน 1-2
       // อาคารใหม่กำลังก่อสร้าง (หมุด 21): อาคารเรียน 6 ชั้นหลังคากระเบื้องดินเผาบนแนวสนามหญ้าทิศเหนือ แทนอาคาร Modern House เดิม
@@ -1720,11 +1741,11 @@ async function loadRobloxModels() {
       });
       // ห้องประชาสัมพันธ์ชั้น 1 รวมกับห้องด้านหลัง: เปิดผนังกั้น (WALL_structure_i19#216) ช่วง x -63.2..-54.64 สร้างผนังส่วนที่เหลือ + คานทับหลังใหม่
       // ซ่อนชุดโต๊ะคอมพิวเตอร์ 3x3 เดิมในห้องหลัง (เฟอร์นิเจอร์ใหม่ พื้นไม้ ฝ้า อยู่ใน model/pr_interior.glb)
-      loadSculptedGLB('model/pr_backroom.glb?v=2mo', 'PRBackRoom', {
+      LAZY_INTERIORS.defer('PRBack', [-73, 1.1, 72, -54.3, 6.9, 72.5], () => loadSculptedGLB('model/pr_backroom.glb?v=2mo', 'PRBackRoom', {
         hideBox: [{ re: /^WALL_structure_i19$/, x0: -64.2, x1: -63.0, y0: 3.0, y1: 5.0, z0: 72.0, z1: 72.5 },
                   { re: /^FURN_interiors_b1_/, x0: -69.7, x1: -59.8, y0: 1.15, y1: 3.0, z0: 59.35, z1: 66.0 }],
         cut: [{ re: /^FURN_interiors_b1_/, x0: -69.7, x1: -59.8, y0: 1.15, y1: 3.0, z0: 59.35, z1: 66.0 }],
-        lights: [[-68.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-59.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-63.5, 4.3, 61.0, 0.9, 2.2, 8.0]] });
+        lights: [[-68.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-59.0, 4.3, 66.0, 1.0, 2.4, 8.0], [-63.5, 4.3, 61.0, 0.9, 2.2, 8.0]] }));
       // ห้องน้ำหญิง ชั้น 2 (X -98.7..-81.8, Z 73.8..82.0): เอาผนังฟ้า + ตัวอักษร SKP TEC ที่ล้ำเข้ามากลางห้องออก (ส่วนโซน Technology Center X > -81.8 สร้างคืนในไฟล์) + กระจกเงาเหนืออ่าง
       loadSculptedGLB('model/b1_f2_wc_women.glb?v=2mo', 'B1F2WomenWC', {
         hideBox: [{ re: /^WALL_structure_i507$/, x0: -72.5, x1: -71.7, y0: 10.2, y1: 10.9, z0: 78.7, z1: 79.0 },
@@ -1733,7 +1754,7 @@ async function loadRobloxModels() {
         cut: [{ re: /^FURN_exterior_m0$/, x0: -85.7, x1: -81.5, y0: 9.6, y1: 10.3, z0: 78.85, z1: 79.0 }],
         lights: [[-85.0, 11.6, 77.9, 0.9, 2.0, 9.0], [-92.0, 11.6, 77.9, 0.8, 1.8, 8.0]] });
       // ห้องกลุ่มบริหารงานบุคคล ชั้น 1 (ระหว่างห้องสมุด-ห้องประชาสัมพันธ์ X -77.5..-54.8, Z 16.1..36.0): หน้าต่างกระจกใส + ป้าย, ประตูกระจกบานคู่เปิด-ปิดได้, ภายในตามรูปถ่าย
-      loadSculptedGLB('model/hr_office.glb?v=5mo', 'B1HROffice', {
+      LAZY_INTERIORS.defer('HR', [-90.8, -0.1, 16.1, -54.3, 8.3, 59.3], () => loadSculptedGLB('model/hr_office.glb?v=5mo', 'B1HROffice', {
         hideBox: [{ re: /^WALL_structure_i20$/, x0: -55.0, x1: -54.6, y0: 3.5, y1: 4.4, z0: 34.4, z1: 35.1 },
                   { re: /^WALL_structure_i16$/, x0: -66.4, x1: -65.6, y0: 4.3, y1: 5.1, z0: 55.9, z1: 56.6 },
                   { re: /^WALL_structure_i16$/, x0: -73.0, x1: -72.3, y0: 3.7, y1: 4.4, z0: 59.0, z1: 59.3 },
@@ -1741,13 +1762,13 @@ async function loadRobloxModels() {
                   { re: /^FURN_structure_i345$/, x0: -54.7, x1: -54.3, y0: 1.3, y1: 1.8, z0: 41.3, z1: 41.9 }],
         cut: [{ re: /^DOOR_structure_m(23|30|7)$/, x0: -54.75, x1: -54.2, y0: 1.1, y1: 3.85, z0: 21.0, z1: 24.32 }],
         lights: [[-59.0, 4.3, 20.5, 1.0, 2.2, 9.0], [-59.0, 4.3, 31.0, 1.0, 2.2, 9.0], [-70.0, 4.3, 22.0, 1.0, 2.2, 10.0], [-70.0, 4.3, 31.0, 1.0, 2.2, 10.0]],
-        onLoad: (g) => setupHRDoor(g) });
+        onLoad: (g) => setupHRDoor(g) }));
       // อาคาร 21 ภายในชั้น 1-2 ตามแบบแปลน AR001.3/AR002.3: ห้องรับแขก เตรียมอาหารว่าง ประชุมใหญ่ ประชุมย่อย กิจการนักเรียน สภาสถาบัน + บันได/ลิฟต์ 2 ฝั่ง + ประตูทุกบานเปิด-ปิดได้
-      loadSculptedGLB('model/nb21_inside.glb?v=2mo', 'NB21Inside', {
+      LAZY_INTERIORS.defer('NB21', [-38.4, 0.5, -262, 72.4, 7.8, -247.4], () => loadSculptedGLB('model/nb21_inside.glb?v=2mo', 'NB21Inside', {
         lights: [[-25.5, 3.9, -257.0, 1.0, 2.2, 10], [-15.0, 3.9, -257.0, 0.9, 2.0, 9], [-1.0, 7.0, -257.0, 1.3, 2.8, 16], [12.0, 7.0, -257.0, 1.3, 2.8, 16],
                  [33.0, 3.9, -257.0, 1.0, 2.2, 12], [54.0, 3.9, -257.0, 1.0, 2.2, 12], [-20.0, 7.4, -257.0, 1.0, 2.2, 12], [43.0, 7.4, -257.0, 1.2, 2.6, 18],
                  [-34.8, 3.8, -250.0, 0.8, 1.8, 8], [68.8, 3.8, -250.0, 0.8, 1.8, 8]],
-        onLoad: (g) => setupNB21(g) });
+        onLoad: (g) => setupNB21(g) }));
       loadSculptedGLB('model/new_building21.glb?v=5mo', 'NewBuilding21', {
         hideBox: [
           { re: /^(FURN|WALL|DOOR|WALK_FLOOR)_exterior_i\d+$/, x0: -104.0, x1: -70.5, y0: 0.2, y1: 16.0, z0: -267.0, z1: -234.0 },   // อาคาร Modern House เดิม
@@ -1817,13 +1838,13 @@ async function loadRobloxModels() {
       loadSculptedGLB('model/b1_rear_door.glb?v=2mo', 'B1RearDoor', {   // ประตูกระจกบานคู่ด้านหลังชั้น 1 (ฝั่งลานหญ้า/โดม): ผนังล่างฟ้าอมเทา แถบหน้าต่าง กันสาดแดง กระถางต้นไม้ คอยล์ร้อนแอร์ 2 เครื่อง
         hide: { WALL_structure_i440: [32, 34] },
         cut: [{ re: /^(DOOR_exterior_m32|DOOR_exterior_m96|FURN_exterior_m99|FURN_exterior_m0|FURN_exterior_m100|FURN_interiors_b1_m130|FURN_interiors_b1_m27|FURN_interiors_b1_m43|WALL_structure_m67)$/, x0: -43.6, x1: -41.0, y0: -0.6, y1: 5.6, z0: 103.5, z1: 135.6 }] });
-      loadSculptedGLB('model/b1_dome_corridor.glb?v=3mo', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
+      LAZY_INTERIORS.defer('Dome', [7.5, 0.1, 88.4, 16.2, 6.6, 104.8], () => loadSculptedGLB('model/b1_dome_corridor.glb?v=3mo', 'B1DomeCorridor', {   // ทางเดินทะลุใต้อาคารไปโดม: ซุ้มไม้สักลูกฟัก ตู้โชว์ถ้วยรางวัล 2 ฝั่ง ฝ้าขาว พัดลมโคจร ผนังกระจกประตูคู่
         hide: { WALL_structure_i443: [10], WALL_structure_i438: [0, 1, 2, 3, 21], FURN_structure_i438: [0, 1, 56], DOOR_interiors_b1_i438: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16], WALL_structure_i24: [24] },   // i24#24 = แผ่นลาดเอียง 45° เดิมที่ทับขั้นบันไดใหม่
         hideBox: [{ re: /^(FURN|WALL)_structure_i18$|^FURN_interiors_b1_/, x0: 7.85, x1: 15.88, y0: 0.9, y1: 6.2, z0: 89.3, z1: 102.6 }],
         cut: [{ re: /^DOOR_interiors_b1_m113$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 101.5, z1: 103.75 },   // กระจกประตูเดิมสีฟ้า (เศษที่เหลือเป็นแท่งฟ้าลอย 2 ต้น)
               { re: /^WALL_structure_m94$/, x0: 8.85, x1: 14.85, y0: 0.85, y1: 4.15, z0: 102.3, z1: 103.75 }],
         lights: [[11.85, 5.5, 91.0, 1.1, 2.4, 8.5], [11.85, 5.5, 99.0, 1.1, 2.4, 8.5]],
-        onLoad: fitDomeCorridor });
+        onLoad: fitDomeCorridor }));
       loadSculptedGLB('model/library_interior.glb?v=2mo', 'B1LibraryInterior', {   // ภายในห้องสมุด: ขวามือเคาน์เตอร์บรรณารักษ์ ซ้ายมือบูธริมหน้าต่าง โต๊ะกลุ่ม เคาน์เตอร์คอมพิวเตอร์
         hideBox: [{ re: /^(FURN|WALL|DOOR)_interiors_b1_/, x0: -70.85, x1: -55.1, y0: 1.15, y1: 4.6, z0: -23.65, z1: 8.45 },
                   { re: /^FURN_structure_i438$/, x0: -60.5, x1: -55.3, y0: 1.0, y1: 5.2, z0: -24.5, z1: -14.3 }],   // รั้วระแนงเทาเข้มเดิมในห้องสมุด
@@ -1840,9 +1861,9 @@ async function loadRobloxModels() {
       buildBuilding2Elevator(); // โหลดโมเดลลิฟต์แก้วภายนอก อาคาร อบจ. (model/elevator_b2.glb) พร้อมระบบขึ้น-ลง 5 ชั้นเฉพาะโหมดเดิน
       buildBuilding1Entrance(); // โหลดทางเข้าหลักชั้น 1 อาคารเฉลิมพระเกียรติ (ผนังไม้ตัวอักษรทอง + ผนังกระจกเปลือย + ประตูบานคู่)
       buildAcademicFacade();    // ผนังไม้ลูกฟักหน้าห้องกลุ่มบริหารวิชาการ-ห้องช่อกุหลาบ หน้าต่างม่านโปร่ง ช่องติดต่อ ประตูบานเลื่อน ป้ายสุภาษิต
-      buildAcademicInterior();  // ภายในห้องกลุ่มบริหารวิชาการ (model/academic_interior.glb) ตามรูปถ่าย photo/ห้องวิชาการ
-      buildChokularbRoom();     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
-      buildCom4Room();          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
+      LAZY_INTERIORS.defer('Academic', [-22, 0.9, 88.7, 6.9, 4.8, 103.2], buildAcademicInterior);  // ภายในห้องกลุ่มบริหารวิชาการ (model/academic_interior.glb) ตามรูปถ่าย photo/ห้องวิชาการ
+      LAZY_INTERIORS.defer('Chokularb', [-41, 0.9, 88.7, -22, 8.1, 103.2], buildChokularbRoom);     // โหลดห้องช่อกุหลาบ (model/chokularb_interior.glb) พร้อมผนังกั้นห้องวิชาการและประตูกระจกเดินเข้าได้จริง
+      LAZY_INTERIORS.defer('Com4', [-76, 8.2, 89.5, -54.1, 13.1, 135.5], buildCom4Room);          // โหลดห้องปฏิบัติการคอมพิวเตอร์ 4 ชั้น 2 อาคาร 1 (โถงสีส้ม + โซนเตรียมงาน + โซนคอม 4 แถว)
       buildBalconyGuardColliders(); // สร้างแนวกันชนราวระเบียงชั้น 2-5 (อาคาร 1, 3) และแท่นศาลา/อนุสาวรีย์ กันตกชั้นสูงและกันทะลุ
       Promise.allSettled(customModelPromises).then(() => { rebuildColliders(true); trimSmallPropShadows(); });
     }
@@ -1870,24 +1891,7 @@ async function loadRobloxModels() {
       finishScene();
       $('loading')?.remove();
       toast('โหลดแผนที่เสร็จแล้ว — ภายในห้องเรียนจะโหลดเมื่อเข้าโหมดเดินใกล้อาคาร', 2600);
-      // มือถือ/iOS: ไม่โหลดภายในอาคาร (interiors_*.glb) ตอนเปิดเว็บ — โหลดตามระยะจริงเมื่อเดินเข้าใกล้ ทีละไฟล์ผ่านคิว และถอดออก (dispose) เมื่อออกห่าง
-      for (const url of intFiles) {
-        const L = { url, groupName: url.replace(/^.*\//, '').replace(/\?.*$/, ''), part: true, state: 'idle', g: null, near: 0, gen: 0 };
-        L.zone = LAZY_INTERIORS.zoneOf(L.groupName);
-        L.box = LAZY_INTERIORS.cachedBox(url) || LAZY_INTERIORS.knownBox(url);
-        L.fetch = () => new Promise((res) => {
-          const gen = ++L.gen; L.state = 'loading';
-          loader.load(url, (gltf) => {
-            if (L.gen !== gen || L.state !== 'loading') { disposeObject3D(gltf.scene); res(); return; }
-            attachPart(gltf, url); gltf.scene.updateMatrixWorld(true);
-            L.g = gltf.scene; L.state = 'loaded'; L.near = performance.now();
-            LAZY_INTERIORS.onLoaded(L); addColliders(gltf.scene); _cullT = 0;
-            res();
-          }, undefined, (err) => { console.warn('โหลดภายในไม่สำเร็จ:', url, err); L.state = 'idle'; res(); });
-        });
-        if (L.box) LAZY_INTERIORS.list.push(L);
-        else { L.fetch(); LAZY_INTERIORS.list.push(L); }   // ไม่รู้ขอบเขต (ไฟล์ใหม่) -> โหลดครั้งเดียวผ่านคิวเพื่อวัดขอบเขต
-      }
+      registerStreamedInteriors(intFiles);
     } else {
       // เดสก์ท็อป: โหลดโครงสร้าง+ภายนอกพร้อมกันก่อน แสดงแผนที่ทันที แล้วโหลดภายในทุกอาคารแบบขนานตามมา (ไม่บล็อกหน้าจอโหลด)
       const coreFiles = files.filter(f => !/interiors_/i.test(f));
@@ -1899,19 +1903,14 @@ async function loadRobloxModels() {
         if (bar) bar.style.width = Math.max(5, pct) + '%';
         if (msg) msg.textContent = `กำลังโหลดโมเดลโรงเรียน 3 มิติ… ${pct}%`;
       };
-      const intPromises = intFiles.map(url => loadOne(url).catch(e => { console.warn('โหลดภายในไม่สำเร็จ:', url, e); return null; }));
       const gltfs = await Promise.all(coreFiles.map((url, idx) => loadOne(url, (ev) => {
         if (ev.total) { progress[idx] = ev.loaded / ev.total; updateProgress(); }
       }).then(g => { progress[idx] = 1; updateProgress(); return g; })));
       for (let i = 0; i < gltfs.length; i++) attachPart(gltfs[i], coreFiles[i]);
       finishScene();
       $('loading')?.remove();
-      const ints = await Promise.all(intPromises);
-      for (let i = 0; i < ints.length; i++) if (ints[i]) { attachPart(ints[i], intFiles[i]); }
-      model.updateMatrixWorld(true);
-      rebuildColliders(true);
-      for (const [b, r] of RT) r.top = modelTop(b);
-      toast(`โหลดโมเดล Roblox ครบ ${files.length} ส่วนแล้ว — เดินเข้าสำรวจห้องเรียนได้เลย!`, 3200);
+      registerStreamedInteriors(intFiles);
+      toast('โหลดแผนที่เสร็จแล้ว — ภายในห้องเรียนจะโหลดเมื่อเข้าโหมดเดินใกล้อาคาร', 3200);
     }
   } catch (err) {
     console.error(err);
@@ -4232,7 +4231,7 @@ const LAZY_INTERIORS = {
   // เฉพาะโมเดลภายในอาคารที่ไม่มีโค้ดผูกหลังโหลด (onLoad) — ถอด/โหลดซ้ำได้ปลอดภัย ประตู/พื้นเดินลงทะเบียนใหม่ทุกครั้ง
   eligible: (name, opts) => !!opts.part || !opts.onLoad && !opts.keepLoaded && SCULPT_INTERIOR_RE.test(name + '_SculptedGLB') && !new URLSearchParams(location.search).has('tour'),
   cachedBox(url) { const b = this._cache[url]; return Array.isArray(b) && b.length === 6 ? new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])) : null; },
-  startLazy: () => IS_MOBILE || IS_LOW_END || QUALITY === 0,
+  startLazy: () => true,   // Shell-only startup: ทุกอุปกรณ์ไม่โหลดห้องภายในตอนเปิดเว็บ
   // ขอบเขตห้องที่วัดไว้แล้ว (พิกัดโลก) — มือถือเปิดครั้งแรกก็ไม่ต้องโหลดห้องพวกนี้ตอนเริ่ม
   KNOWN: {
     'interiors_b1.glb': [-125.2, -0.4, -183.7, 92.8, 28.4, 156.2], 'interiors_b2.glb': [-107.4, -0.1, -162.9, -48.1, 28.9, -124.4], 'interiors_b3.glb': [-94.7, 0, -127.7, -45.7, 27.9, -29.2],
@@ -4244,8 +4243,15 @@ const LAZY_INTERIORS = {
   // โซน = อาคาร: มือถือ/iOS เก็บภายในค้างไว้ไม่เกิน 2 โซนพร้อมกัน
   zoneOf: (name) => /interiors_b2/i.test(name) ? 'b2' : /interiors_b3/i.test(name) ? 'b3' : /Canteen/i.test(name) ? 'canteen' : 'b1',
   maxZones: () => IS_MOBILE ? 2 : 99,
-  loadDist: () => Math.max(QP().cullNear, QP().cullWalk) + 40,   // ไกลกว่าระยะที่ห้องจะแสดงผล (cull + 15) เสมอ -> ผู้เล่นไม่เห็นการโหลด
-  unloadDist() { return this.loadDist() + (IS_LOW_END ? 30 : 60); },
+  // ระยะกันสั่น (Hysteresis) วัดจากขอบกล่องห้อง หน่วยเมตร: เข้าใกล้ < 28 ม. เริ่มโหลด / ออกห่าง > 50 ม. (ค้างเกิน 8 วินาที) จึงถอด + dispose
+  loadDist: () => 28,
+  unloadDist() { return 50; },
+  // ห้องที่มีโค้ดผูกประตู/ระบบหลังโหลด (ห้องบุคคล, ประชาสัมพันธ์, อาคาร 21 ฯลฯ): เรียกฟังก์ชันสร้างเดิม "ครั้งเดียว" เมื่อเดินเข้าใกล้ (ไม่ถอด แต่ซ่อนเมื่ออยู่นอกห้อง)
+  deferred: [],
+  defer(name, box, run) {
+    if (new URLSearchParams(location.search).has('tour')) { run(); return; }   // โหมดอัดวิดีโอทัวร์: โหลดทันทีแบบเดิม
+    this.deferred.push({ name, box: new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5])), run, done: false });
+  },
   onLoaded(L) {
     const b = new THREE.Box3().setFromObject(L.g); if (b.isEmpty()) return;
     L.box = b; this._cache[L.url] = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => Math.round(v * 100) / 100);
@@ -4266,8 +4272,9 @@ const LAZY_INTERIORS = {
     this._t -= dt; if (this._t > 0 || !model) return; this._t = 0.3;
     const p = camera.position, ld = this.loadDist(), ud = this.unloadDist(), now = performance.now();
     // มือถือ/iOS: โหลดภายในเฉพาะตอน "โหมดเดิน" เท่านั้น (โหมดหมุนกล้องดูภาพรวมไม่ต้องใช้)
-    const allow = !IS_MOBILE || walking;
+    const allow = walking;   // สตรีมห้องภายในเฉพาะโหมดเดิน (มุมมองภาพรวมโหลดแค่เปลือกนอก)
     if (allow) this._walkT = now;
+    if (allow) for (const Q of this.deferred) if (!Q.done && Q.box.distanceToPoint(p) < ld) { Q.done = true; try { Q.run(); } catch (e) { console.error('โหลดห้อง ' + Q.name + ' ไม่สำเร็จ:', e); } }
     // เลือกโซนที่ใกล้สุดไม่เกิน maxZones
     const zd = new Map();
     for (const L of this.list) if (L.box) { const d = L.box.distanceToPoint(p); L._d = d; if (d < ld && (!zd.has(L.zone) || d < zd.get(L.zone))) zd.set(L.zone, d); }
@@ -4279,12 +4286,12 @@ const LAZY_INTERIORS = {
       if (allow && inZone && d < ld) { L.near = now; if (L.state === 'idle' && queued < 1) { L.fetch(); queued++; } }   // สั่งโหลดรอบละ 1 ไฟล์ (เข้าคิวทีละไฟล์)
       else if (L.state !== 'idle') {
         const overLimit = !inZone && IS_MOBILE && zd.size > this.maxZones();
-        const idleMobile = IS_MOBILE && !walking && now - (this._walkT || 0) > 20000;
+        const idleMobile = !walking && now - (this._walkT || 0) > (IS_MOBILE ? 20000 : 60000);   // ออกจากโหมดเดินนาน -> ถอดห้องภายในคืนหน่วยความจำ
         if (overLimit || idleMobile || (d > ud && now - L.near > 8000)) this.unload(L);   // หน่วง 8 วินาที กันโหลด/ถอดสลับไปมา
       }
     }
   },
-  stats() { const c = { loaded: 0, loading: 0, idle: 0 }; for (const L of this.list) c[L.state]++; return { ...c, total: this.list.length, unloadedTimes: this.unloaded }; }
+  stats() { const c = { loaded: 0, loading: 0, idle: 0 }; for (const L of this.list) c[L.state]++; return { ...c, total: this.list.length, unloadedTimes: this.unloaded, deferredDone: this.deferred.filter(q => q.done).length, deferred: this.deferred.length }; }
 };
 
 function loadSculptedGLB(url, groupName, opts = {}) {
@@ -6638,8 +6645,11 @@ function enterFly() {
 }
 
 // ---------- ความเร็ว (20 ระดับ) ----------
-const speedLevel = { walk: 9, fly: 10 };
-const speedOf = (lv, fly) => fly ? 2.0 * Math.pow(1.2, lv - 1) : 0.8 * Math.pow(1.18, lv - 1);
+// สเกลแมพ: 1 หน่วย = 1 เมตร (โมเดล Roblox ย่อ 0.28 ม./stud, ตัวละครสูง ~1.6 ม., สายตา 1.44 ม., ชั้นละ 4.6 ม.)
+// ความเร็วเดิน: ระดับ 1–20 = 3–15 กม./ชม. (ค่าเริ่มต้น ~11 กม./ชม.) · Shift/วิ่ง ×2 แต่เพดานรวมไม่เกิน 30 กม./ชม. (8.33 ม./วินาที)
+const WALK_MIN_MS = 3 / 3.6, WALK_MAX_MS = 15 / 3.6, RUN_CAP_MS = 30 / 3.6;
+const speedLevel = { walk: 16, fly: 10 };
+const speedOf = (lv, fly) => fly ? 2.0 * Math.pow(1.2, lv - 1) : WALK_MIN_MS * Math.pow(WALK_MAX_MS / WALK_MIN_MS, (lv - 1) / 19);
 function showSpeed() {
   const lv = speedLevel[flyMode ? 'fly' : 'walk'], ms = speedOf(lv, flyMode), p = (lv - 1) / 19 * 100;
   $('spdFill').style.height = p + '%'; $('spdThumb').style.bottom = p + '%';
@@ -7057,7 +7067,7 @@ function startAuto(isFly) {
 }
 function updateAuto(dt) {
   if (Math.abs(joy.x) + Math.abs(joy.y) > 0.35 || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown) { ap = null; collide = !flyMode; setWhere('หยุดนำทางอัตโนมัติ (ควบคุมเองแล้ว)'); return; }
-  const sp = speedOf(speedLevel[ap.isFly ? 'fly' : 'walk'], ap.isFly) * (ap.isFly ? 1 : 1.35);
+  const sp = ap.isFly ? speedOf(speedLevel.fly, true) : Math.min(RUN_CAP_MS, speedOf(speedLevel.walk, false) * 1.35);   // นำทางเดิน: ไม่เกิน 30 กม./ชม.
   ap.s = Math.min(route.len, ap.s + sp * dt);
   const u = route.len > 0 ? ap.s / route.len : 1, p = route.path.getPointAt(u), tg = route.path.getTangentAt(u);
   const indoor = p.y > 0.6 || !!roomAt(p.x, p.y + 1, p.z);
@@ -7469,10 +7479,11 @@ function triggerJump() {
 $('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); triggerJump(); });
 
 function updateWalk(dt) {
+  dt = Math.min(dt, 0.05);   // กันเฟรมตกแล้วก้าวยาวเกินจนทะลุกำแพง/ประตู
   // บังคับเปิดระบบกันชนเสมอเมื่ออยู่ในโหมดเดินเอง (ปิดเฉพาะตอนบินหรือนำทางอัตโนมัติ)
   collide = walking && !flyMode && !ap;
 
-  const boost = (keys.ShiftLeft || keys.ShiftRight) ? 2 : 1, sp = speedOf(speedLevel[flyMode ? 'fly' : 'walk'], flyMode) * boost * dt;
+  const boost = (keys.ShiftLeft || keys.ShiftRight) ? 2 : 1, sp = (flyMode ? speedOf(speedLevel.fly, true) * boost : Math.min(RUN_CAP_MS, speedOf(speedLevel.walk, false) * boost)) * dt;   // เดิน/วิ่ง: เพดาน 8.33 ม./วินาที
   stickRadial(joy, _stickMove, 0.14, 1); const jx = _stickMove.x, jy = _stickMove.y;
   let turn = -jx * 1.7;
   if (keys.ArrowLeft) turn += 1.6;
@@ -8434,7 +8445,7 @@ function updateLiteMaterials(dt) {
 }
 // ซ่อนโมเดลปั้นภายในอาคาร (ห้องสมุด ห้องประชุม ห้องวิชาการ ฯลฯ) เมื่ออยู่ไกล
 let _scT = 0; const _scParts = new Map();
-const SCULPT_INTERIOR_RE = /Interior|Muankularb|Com4|Chokularb|TechCenter|AdminWall|ElevatorCorridor|Janitor|DomeCorridor|RearDoor|LibraryEntrance|PRLobby|Cabin|WomenWC|F1Restroom|CanteenStalls|NB21Inside/i;
+const SCULPT_INTERIOR_RE = /HROffice|PRBackRoom|Interior|Muankularb|Com4|Chokularb|TechCenter|AdminWall|ElevatorCorridor|Janitor|DomeCorridor|RearDoor|LibraryEntrance|PRLobby|Cabin|WomenWC|F1Restroom|CanteenStalls|NB21Inside/i;
 let _scScanT = 0;
 function updateSculptCulling(dt) {
   _scScanT -= dt;
@@ -8446,9 +8457,16 @@ function updateSculptCulling(dt) {
       try { const v = o.visible; o.visible = true; const b = new THREE.Box3().setFromObject(o); o.visible = v; if (!b.isEmpty()) _scParts.set(o, b); } catch (e) {}
     });
   }
+  // Room Visibility Culling: โหมดเดิน -> ห้องภายในแสดงเฉพาะเมื่ออยู่ในห้อง/ใกล้ประตู (ห่างขอบห้อง < 10 ม.) นอกนั้นซ่อนทันที (ลด Draw Calls)
+  //   ชิ้นที่มองเห็นจากภายนอก (ทางเข้า ประตูหลัง โถง ลิฟต์) ใช้เกณฑ์ระยะเดิม
   const lim = (walking ? QP().cullWalk : QP().cullNear) + 15;
-  for (const [o, b] of _scParts) o.visible = b.distanceToPoint(camera.position) < lim;
+  for (const [o, b] of _scParts) {
+    const d = b.distanceToPoint(camera.position);
+    o.visible = (walking && !SCULPT_FACADE_RE.test(o.name)) ? d < ROOM_VIS_MARGIN : d < lim;
+  }
 }
+const ROOM_VIS_MARGIN = 10;
+const SCULPT_FACADE_RE = /Entrance|RearDoor|PRLobby|ElevatorSystem|Facade/i;
 let _qEmergency = false;
 function applyEmergencyQuality() {
   _qEmergency = true; const p = QUALITY_PRESETS[0];
