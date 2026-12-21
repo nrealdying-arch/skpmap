@@ -2234,7 +2234,8 @@ function buildCampusPolish() {
     [0,96.97,2.06,-11.88,0.328,0.128],[0,96.97,2.06,-17.62,0.328,0.128],[0,96.97,2.06,-34.84,0.328,0.128],
     [0,96.97,2.06,28.3,0.328,0.128],[0,96.97,2.06,45.52,0.328,0.128],[0,96.97,2.06,39.78,0.328,0.128],
     [0,96.97,2.06,57,0.328,0.128],[0,96.97,2.06,51.26,0.328,0.128],[0,96.97,2.06,62.74,0.328,0.128],
-    [0,96.97,2.06,68.48,0.328,0.128]
+    [0,96.97,2.06,68.48,0.328,0.128],
+    [0,97.35,2.127,-205.066,0.478,0.058]   // ประตูรั้วซี่ดำกลาง (ระหว่างเสาเหลือง) ฝั่งถนนตะวันออก
   ];
   const fenceLogoMat = new THREE.MeshStandardMaterial({
     map: stageLogoTex,
@@ -4120,7 +4121,20 @@ function fitDomeCorridor(g) {
       a.fromBufferAttribute(pos, idx[t]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(o.matrixWorld);
       if (Math.max(a.x, b.x, c.x) - Math.min(a.x, b.x, c.x) > 40 || Math.max(a.z, b.z, c.z) - Math.min(a.z, b.z, c.z) > 40) { idx[t + 1] = idx[t]; idx[t + 2] = idx[t]; n++; }
     }
-    if (n) { o.geometry.index.needsUpdate = true; rebuildColliders(); }
+    if (n) {
+      o.geometry.index.needsUpdate = true;
+      // สามเหลี่ยมที่ตัดออกคือ "ขั้นแรก/ฐานบันได" สูง 0.28 ม. ของบันไดขึ้นชั้น 2 สองจุด ที่มุมหนึ่งเพี้ยนไปไกล -> สร้างขั้นใหม่ให้ถูกต้อง (วัสดุเดิม, เดินได้)
+      if (!o.userData.stepFix) {
+        o.userData.stepFix = true;
+        const mat = [].concat(o.material)[0];
+        for (const [x0, x1, z0, z1] of [[57.08, 63.24, 88.77, 100.78], [28.24, 34.40, 92.41, 103.05]]) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.28, z1 - z0), mat);
+          st.name = 'WALK_STAIR_B1_BaseStepFix'; st.position.set((x0 + x1) / 2, 0.94 + 0.14, (z0 + z1) / 2);
+          st.receiveShadow = !IS_MOBILE; st.userData.role = 'walk'; scene.add(st); st.updateMatrixWorld(true); registerWalkable(st);
+        }
+      }
+      rebuildColliders();
+    }
   }));
   g.updateMatrixWorld(true);
   rebuildColliders(true);
@@ -6527,9 +6541,6 @@ function stickRadial(st, out, dead = 0.14, curve = 1) {
   const k = Math.pow(Math.min(1, (m - dead) / (1 - dead)), curve) / m;
   out.x = st.x * k; out.y = st.y * k; return out;
 }
-// ปล่อยจอยเมื่อสลับแอป/แท็บ (กันค้างเดินเอง)
-for (const ev of ['blur', 'pagehide']) window.addEventListener(ev, () => { for (const st of [joy, joyL]) { st.id = null; st.x = st.y = 0; } for (const k of ['knob', 'knobL']) { const el = document.getElementById(k); if (el) el.style.transform = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) window.dispatchEvent(new Event('blur')); });
 
 // ================= นำทาง (NAV Graph ตามพิกัดจริงในโมเดล Roblox) =================
 const NAV = { nodes: [], edges: [] };
@@ -6890,7 +6901,7 @@ function startAuto(isFly) {
   setWhere(isFly ? '✈️ กำลังบินไป ' + route.name : '🚶 กำลังเดินไป ' + route.name);
 }
 function updateAuto(dt) {
-  if (Math.abs(joy.x) + Math.abs(joy.y) > 0.35 || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown) { ap = null; collide = !flyMode; setWhere('หยุดนำทางอัตโนมัติ (ควบคุมเองแล้ว)'); return; }
+  if (Math.abs(joy.x) + Math.abs(joy.y) > 0.35 || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown) { ap = null; collide = !flyMode; setWhere('หยุดนำทางอัตโนมัติ (ควบคุมเองแล้ว)'); return; }
   const sp = speedOf(speedLevel[ap.isFly ? 'fly' : 'walk'], ap.isFly) * (ap.isFly ? 1 : 1.35);
   ap.s = Math.min(route.len, ap.s + sp * dt);
   const u = route.len > 0 ? ap.s / route.len : 1, p = route.path.getPointAt(u), tg = route.path.getTangentAt(u);
@@ -7298,7 +7309,7 @@ function updateWalk(dt) {
   // บังคับเปิดระบบกันชนเสมอเมื่ออยู่ในโหมดเดินเอง (ปิดเฉพาะตอนบินหรือนำทางอัตโนมัติ)
   collide = walking && !flyMode && !ap;
 
-  const boost = (keys.Shift || keys.ShiftLeft || keys.ShiftRight) ? 2 : 1, sp = speedOf(speedLevel[flyMode ? 'fly' : 'walk'], flyMode) * boost * dt;
+  const boost = (keys.ShiftLeft || keys.ShiftRight) ? 2 : 1, sp = speedOf(speedLevel[flyMode ? 'fly' : 'walk'], flyMode) * boost * dt;
   stickRadial(joy, _stickMove, 0.14, 1); const jx = _stickMove.x, jy = _stickMove.y;
   let turn = -jx * 1.7;
   if (keys.ArrowLeft) turn += 1.6;
@@ -7311,18 +7322,18 @@ function updateWalk(dt) {
     pitch = Math.max(-1.2, Math.min(1.2, pitch - jy * 1.1 * dt));
   }
   // ใช้ e.code (KeyW/KeyS/KeyA/KeyD) เพื่อให้กด W A S D เดินได้ทันทีทั้งคีย์บอร์ดภาษาไทยและอังกฤษ
-  if (keys.KeyW || keys.w || keys.W || keys.ArrowUp) f += 1;
-  if (keys.KeyS || keys.s || keys.S || keys.ArrowDown) f -= 1;
-  if (keys.KeyA || keys.a || keys.A) s -= 1;
-  if (keys.KeyD || keys.d || keys.D) s += 1;
+  if (keys.KeyW || keys.ArrowUp) f += 1;
+  if (keys.KeyS || keys.ArrowDown) f -= 1;
+  if (keys.KeyA) s -= 1;
+  if (keys.KeyD) s += 1;
   const mvLen = Math.hypot(f, s);
   if (mvLen > 1) { f /= mvLen; s /= mvLen; }
 
   if (flyMode) {
     fallVel = 0; isGrounded = true; coyoteT = 0;
     let v = 0;
-    if (keys.KeyQ || keys.q || keys.Q || keys.PageUp || keys.u) v += 1;
-    if (keys.KeyE || keys.e || keys.E || keys.PageDown || keys.dn) v -= 1;
+    if (keys.KeyQ || keys.PageUp || keys.u) v += 1;
+    if (keys.KeyE || keys.PageDown || keys.dn) v -= 1;
     camera.position.y = Math.max(0.8, Math.min(300, camera.position.y + (v * 0.8 + Math.sin(pitch) * f) * sp));
   }
 
@@ -7456,9 +7467,9 @@ function updateWalk(dt) {
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 
+// คีย์บอร์ด: เก็บสถานะด้วย e.code เท่านั้น (Shift / แป้นไทย-อังกฤษ ไม่ทำให้ปุ่มค้าง เพราะ e.key ตอนกดกับตอนปล่อยอาจไม่ตรงกัน)
 addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select')) return;
-  keys[e.key] = true;
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) { resetMovementInputs(); return; }
   if (e.code) keys[e.code] = true;
   if (/^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space)$/.test(e.code)) {
     if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
@@ -7470,10 +7481,31 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' && walking) exitWalk();
 });
 addEventListener('keyup', e => {
-  keys[e.key] = false;
   if (e.code) keys[e.code] = false;
+  if (e.key === 'Shift') keys.ShiftLeft = keys.ShiftRight = false;   // บางระบบส่ง keyup ของ Shift โดยไม่มี code ที่ตรงกัน
 });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// ---------- ล้างสถานะการเดินทั้งหมดในที่เดียว (กันตัวละครเดินค้างเอง) ----------
+function resetMovementInputs() {
+  for (const k in keys) keys[k] = false;
+  for (const st of [joy, joyL]) { st.x = st.y = 0; st.id = null; }
+  for (const id of ['knob', 'knobL']) { const el = document.getElementById(id); if (el) el.style.transform = ''; }
+  _stickMove.x = _stickMove.y = 0; _stickLook.x = _stickLook.y = 0; _lookSm.x = _lookSm.y = 0;
+  if (typeof autoLevel !== 'undefined' && autoLevel) setAuto(false);   // ปิดเดินเอง/บินเองที่ค้าง
+}
+addEventListener('blur', resetMovementInputs);
+addEventListener('pagehide', resetMovementInputs);
+addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('#joy,#joyL,#walkpad'))) resetMovementInputs(); });   // กดค้างบนจอย (Android) ไม่ถือเป็นการเปิดเมนู
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetMovementInputs(); });
+document.addEventListener('pointerlockchange', resetMovementInputs);
+document.addEventListener('focusin', (e) => { if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) resetMovementInputs(); });
+// มือถือ: นิ้วสุดท้ายยกออก -> ล้างจอยทั้งสอง (กันกรณี pointerup หลุด)
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, (e) => { if (e.touches.length === 0) { for (const st of [joy, joyL]) { st.x = st.y = 0; st.id = null; } for (const id of ['knob', 'knobL']) { const el = document.getElementById(id); if (el) el.style.transform = ''; } } }, { passive: true });
+// เปิดหน้าต่างใด ๆ (ข้อมูลห้อง/รายการ/รูป/แก้ไข) หรือกดเมนู -> ล้างการเดิน
+{
+  const mo = new MutationObserver((list) => { for (const m of list) if (m.target.classList.contains('show') && !(m.oldValue || '').includes('show')) { resetMovementInputs(); break; } });
+  for (const el of document.querySelectorAll('.panel')) mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  $('menuBtn').addEventListener('click', resetMovementInputs);
+}
 for (const btn of document.querySelectorAll('#walkpad button[data-k]')) {
   const k = btn.dataset.k;
   if (k === 'x') { btn.addEventListener('click', exitWalk); continue; }
@@ -8006,11 +8038,11 @@ function loop() {
       if (fly.t >= fly.dur) fly = null;
     } else {
       // รองรับกด W A S D / ลูกศร เพื่อเลื่อนดูแผนที่ได้ทันทีแม้ยังไม่ได้กดเข้าโหมดเดิน
-      const ofw = (keys.KeyW || keys.w || keys.W || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.s || keys.S || keys.ArrowDown ? 1 : 0);
-      const ost = (keys.KeyD || keys.d || keys.D || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.a || keys.A || keys.ArrowLeft ? 1 : 0);
+      const ofw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const ost = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
       if (ofw || ost) {
         const dist = camera.position.distanceTo(controls.target);
-        const panSp = Math.max(25, dist * 0.55) * ((keys.Shift || keys.ShiftLeft || keys.ShiftRight) ? 2 : 1) * dt;
+        const panSp = Math.max(25, dist * 0.55) * ((keys.ShiftLeft || keys.ShiftRight) ? 2 : 1) * dt;
         const fwd = _tmpFwd; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 1e-4) fwd.normalize();
         const rgt = _tmpRgt.set(-fwd.z, 0, fwd.x);
         const delta = fwd.multiplyScalar(ofw * panSp).addScaledVector(rgt, ost * panSp);
@@ -8034,7 +8066,7 @@ function loop() {
     if (third) {
       camYawOff -= lx * 2.4 * dt;
       camYawOff = Math.atan2(Math.sin(camYawOff), Math.cos(camYawOff));
-      const moving = _stickMove.y !== 0 || ap || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.w || keys.s || keys.ArrowUp || keys.ArrowDown;
+      const moving = _stickMove.y !== 0 || ap || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown;
       if (!lx && joyL.id === null && moving) camYawOff *= Math.max(0, 1 - dt * 1.5);
     } else { yaw -= lx * 2.4 * dt; camYawOff = 0; }
     pitch = Math.max(-1.2, Math.min(1.2, pitch - ly * 1.4 * dt));
